@@ -1,0 +1,74 @@
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env/
+ENV/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+*.egg
+
+# Environment variables and secrets
+.env
+.env.*
+*.env
+secrets.py
+credentials.py
+config_local.py
+
+# Data files (runtime outputs and temporary caches — NOT source fixtures)
+# NOTE: *.csv and *.json are NOT globally ignored — test fixtures in tests/fixtures/ are tracked.
+*.xlsx
+data/*
+!data/.gitkeep
+output/*
+!output/.gitkeep
+exports/*
+!exports/.gitkeep
+workspace/*
+!workspace/.gitkeep
+audit/*
+!audit/.gitkeep
+hitl/*
+!hitl/.gitkeep
+
+# Database & Vector DB Artifacts
+*.duckdb
+*.duckdb.wal
+chroma_db/
+.chroma/
+# Logs & Telemetry
+*.log
+logs/
+logs/telemetry.jsonl
+
+# IDE artifacts
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Testing & Coverage artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ── EXCEPTION: Test fixtures are always Git-tracked (FP-012 / R-002) ──────────
+!tests/fixtures/
+!tests/fixtures/**
