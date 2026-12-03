@@ -72,3 +72,6 @@ htmlcov/
 # ── EXCEPTION: Test fixtures are always Git-tracked (FP-012 / R-002) ──────────
 !tests/fixtures/
 !tests/fixtures/**
+
+# ── EXCEPTION: environment template is always Git-tracked ──
+!.env.example
