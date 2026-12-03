@@ -1,0 +1,29 @@
+# Data Storage & Local Relational Engine
+duckdb>=0.9.0
+
+# Vector Database & Retrieval
+chromadb>=0.4.0
+
+# Local LLM Orchestration
+ollama>=0.1.0
+
+# Validation & Data Envelopes
+jsonschema>=4.0.0
+pydantic>=2.0.0
+
+# Deterministic String Matching & Distance Metrics
+jellyfish>=1.0.0
+python-Levenshtein>=0.21.0
+
+# Synthetic Data Generation
+faker>=20.0.0
+
+# Cloud Fallback / Synthesis (Scoping)
+anthropic>=0.20.0
+
+# Environment & Config
+python-dotenv>=1.0.0
+
+# Testing & Seam Verification (SC-005)
+pytest>=7.0.0
+pytest-cov>=4.0.0
