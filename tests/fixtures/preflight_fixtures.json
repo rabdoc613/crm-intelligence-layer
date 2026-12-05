@@ -1,0 +1,113 @@
+[
+  {
+    "fixture_id": "preflight_probe_001_nominal_success",
+    "stage": "stage_0_preflight",
+    "synthetic": true,
+    "input": {
+      "tags_url": "http://localhost:11434/api/tags",
+      "generation_model": "llama3.2:3b",
+      "embedding_model": "nomic-embed-text",
+      "mock_response_code": 200,
+      "mock_payload": {
+        "models": [
+          {"name": "llama3.2:3b"},
+          {"name": "nomic-embed-text:latest"},
+          {"name": "qwen2.5:7b"}
+        ]
+      }
+    },
+    "expected_output": {
+      "server_running": true,
+      "generation_model_available": true,
+      "embedding_model_available": true,
+      "missing_models": [],
+      "exit_code": 0
+    }
+  },
+  {
+    "fixture_id": "preflight_probe_002_missing_embedding_model",
+    "stage": "stage_0_preflight",
+    "synthetic": true,
+    "input": {
+      "tags_url": "http://localhost:11434/api/tags",
+      "generation_model": "llama3.2:3b",
+      "embedding_model": "nomic-embed-text",
+      "mock_response_code": 200,
+      "mock_payload": {
+        "models": [
+          {"name": "llama3.2:3b"},
+          {"name": "llama3.1:latest"}
+        ]
+      }
+    },
+    "expected_output": {
+      "server_running": true,
+      "generation_model_available": true,
+      "embedding_model_available": false,
+      "missing_models": ["nomic-embed-text"],
+      "exit_code": 1
+    }
+  },
+  {
+    "fixture_id": "preflight_probe_003_missing_generation_model",
+    "stage": "stage_0_preflight",
+    "synthetic": true,
+    "input": {
+      "tags_url": "http://localhost:11434/api/tags",
+      "generation_model": "llama3.2:3b",
+      "embedding_model": "nomic-embed-text",
+      "mock_response_code": 200,
+      "mock_payload": {
+        "models": [
+          {"name": "nomic-embed-text:latest"}
+        ]
+      }
+    },
+    "expected_output": {
+      "server_running": true,
+      "generation_model_available": false,
+      "embedding_model_available": true,
+      "missing_models": ["llama3.2:3b"],
+      "exit_code": 1
+    }
+  },
+  {
+    "fixture_id": "preflight_probe_004_daemon_offline",
+    "stage": "stage_0_preflight",
+    "synthetic": true,
+    "input": {
+      "tags_url": "http://localhost:11434/api/tags",
+      "generation_model": "llama3.2:3b",
+      "embedding_model": "nomic-embed-text",
+      "mock_connection_error": true
+    },
+    "expected_output": {
+      "server_running": false,
+      "generation_model_available": false,
+      "embedding_model_available": false,
+      "missing_models": ["llama3.2:3b", "nomic-embed-text"],
+      "exit_code": 2
+    }
+  },
+  {
+    "fixture_id": "preflight_probe_005_empty_model_inventory",
+    "stage": "stage_0_preflight",
+    "synthetic": true,
+    "input": {
+      "tags_url": "http://localhost:11434/api/tags",
+      "generation_model": "llama3.2:3b",
+      "embedding_model": "nomic-embed-text",
+      "mock_response_code": 200,
+      "mock_payload": {
+        "models": []
+      }
+    },
+    "expected_output": {
+      "server_running": true,
+      "generation_model_available": false,
+      "embedding_model_available": false,
+      "missing_models": ["llama3.2:3b", "nomic-embed-text"],
+      "exit_code": 1
+    }
+  }
+]
