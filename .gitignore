@@ -1,77 +1,90 @@
-# Python runtime artifacts
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
+
+# C extensions
 *.so
 
-# Virtual environments
-venv/
-env/
-.venv/
-.env/
-ENV/
-
 # Distribution / packaging
-dist/
+.Python
 build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
 *.egg-info/
+.installed.cfg
 *.egg
+MANIFEST
 
-# Environment variables and secrets
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints
+
+# Environments
 .env
-.env.*
-*.env
-secrets.py
-credentials.py
-config_local.py
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
 
-# Data files (runtime outputs and temporary caches — NOT source fixtures)
-# NOTE: *.csv and *.json are NOT globally ignored — test fixtures in tests/fixtures/ are tracked.
-*.xlsx
-data/*
-!data/.gitkeep
-output/*
-!output/.gitkeep
-exports/*
-!exports/.gitkeep
-workspace/*
-!workspace/.gitkeep
-audit/*
-!audit/.gitkeep
-hitl/*
-!hitl/.gitkeep
-
-# Database & Vector DB Artifacts
-*.duckdb
-*.duckdb.wal
-chroma_db/
-.chroma/
-# Logs & Telemetry
-*.log
-logs/
-logs/telemetry.jsonl
-
-# IDE artifacts
+# IDE / Editor artifacts
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS artifacts
+*~
 .DS_Store
-Thumbs.db
 
-# Jupyter
-.ipynb_checkpoints/
+# CRM Intelligence Layer — Runtime data, vector stores, DuckDB binaries, and local queues
+data/*.duckdb
+data/*.duckdb.wal
+data/synthetic/*.duckdb
+data/synthetic/*.duckdb.wal
+chroma_db/
+chroma_db/*
+audit/*.jsonl
+hitl/*.jsonl
+eval/results/*.json
+eval/results/*.csv
 
-# Testing & Coverage artifacts
-.pytest_cache/
-.coverage
-htmlcov/
-
-# ── EXCEPTION: Test fixtures are always Git-tracked (FP-012 / R-002) ──────────
+# EXCEPTION RULES — Tests and Fixtures MUST be Git-tracked (FP-012 / R-002)
 !tests/fixtures/
-!tests/fixtures/**
-
-# ── EXCEPTION: environment template is always Git-tracked ──
-!.env.example
+!tests/fixtures/*
+!data/.gitkeep
+!audit/.gitkeep
+!hitl/.gitkeep
+!eval/results/.gitkeep
