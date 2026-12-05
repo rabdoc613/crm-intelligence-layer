@@ -2,6 +2,9 @@
   {
     "fixture_id": "preflight_probe_001_nominal_success",
     "stage": "stage_0_preflight",
+    "spec_version": "Python_Strategist_V2.2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-05",
     "synthetic": true,
     "input": {
       "tags_url": "http://localhost:11434/api/tags",
@@ -27,6 +30,9 @@
   {
     "fixture_id": "preflight_probe_002_missing_embedding_model",
     "stage": "stage_0_preflight",
+    "spec_version": "Python_Strategist_V2.2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-05",
     "synthetic": true,
     "input": {
       "tags_url": "http://localhost:11434/api/tags",
@@ -51,6 +57,9 @@
   {
     "fixture_id": "preflight_probe_003_missing_generation_model",
     "stage": "stage_0_preflight",
+    "spec_version": "Python_Strategist_V2.2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-05",
     "synthetic": true,
     "input": {
       "tags_url": "http://localhost:11434/api/tags",
@@ -74,6 +83,9 @@
   {
     "fixture_id": "preflight_probe_004_daemon_offline",
     "stage": "stage_0_preflight",
+    "spec_version": "Python_Strategist_V2.2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-05",
     "synthetic": true,
     "input": {
       "tags_url": "http://localhost:11434/api/tags",
@@ -92,6 +104,9 @@
   {
     "fixture_id": "preflight_probe_005_empty_model_inventory",
     "stage": "stage_0_preflight",
+    "spec_version": "Python_Strategist_V2.2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-05",
     "synthetic": true,
     "input": {
       "tags_url": "http://localhost:11434/api/tags",
@@ -107,6 +122,34 @@
       "generation_model_available": false,
       "embedding_model_available": false,
       "missing_models": ["llama3.2:3b", "nomic-embed-text"],
+      "exit_code": 1
+    }
+  },
+  {
+    "fixture_id": "preflight_probe_006_near_miss_generation_tag",
+    "stage": "stage_0_preflight",
+    "spec_version": "Python_Strategist_V2.2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-05",
+    "synthetic": true,
+    "input": {
+      "tags_url": "http://localhost:11434/api/tags",
+      "generation_model": "llama3.2:3b",
+      "embedding_model": "nomic-embed-text",
+      "mock_response_code": 200,
+      "mock_payload": {
+        "models": [
+          {"name": "llama3.2:1b"},
+          {"name": "llama3.2:latest"},
+          {"name": "nomic-embed-text:latest"}
+        ]
+      }
+    },
+    "expected_output": {
+      "server_running": true,
+      "generation_model_available": false,
+      "embedding_model_available": true,
+      "missing_models": ["llama3.2:3b"],
       "exit_code": 1
     }
   }

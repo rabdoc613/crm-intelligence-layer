@@ -13,7 +13,7 @@ for both generation (llama3.2:3b) and vector embedding (nomic-embed-text).
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.0.0"
+__version__: str = "1.0.1"
 __last_modified__: str = "2026-12-05"
 __canonical__: bool = True
 __spec_version__: str = "Python_Strategist_V2.2"
@@ -44,6 +44,29 @@ class PreflightReport:
     status_message: str
 
 
+def _is_model_available(required: str, discovered: list[str]) -> bool:
+    """Return True if the required model tag is installed.
+
+    Matching rules:
+        - Exact tag match always counts.
+        - If the required name carries no tag, ``<name>:latest`` also counts.
+        - A tagged requirement (e.g. ``llama3.2:3b``) is never satisfied by a
+          different tag (e.g. ``llama3.2:1b`` or ``llama3.2:latest``).
+
+    Args:
+        required: Required model identifier, with or without a tag.
+        discovered: Model names reported by the Ollama tags endpoint.
+
+    Returns:
+        True if the requirement is satisfied, otherwise False.
+    """
+    if required in discovered:
+        return True
+    if ":" not in required:
+        return f"{required}:latest" in discovered
+    return False
+
+
 def check_ollama_status(
     tags_url: str = TAGS_ENDPOINT,
     generation_model: str = OLLAMA_GENERATION_MODEL,
@@ -62,7 +85,7 @@ def check_ollama_status(
         PreflightReport dataclass containing status booleans, missing models, and diagnostic messages.
 
     Raises:
-        ValueError: If tags_url or model strings are empty.
+        ValueError: If tags_url or model strings are empty, or timeout is not positive.
         RuntimeError: If Ollama responds with an unhandled HTTP error code.
     """
     if not tags_url or not generation_model or not embedding_model:
@@ -82,23 +105,13 @@ def check_ollama_status(
             str(m.get("name", "")) for m in raw_models if isinstance(m, dict) and "name" in m
         ]
 
-        missing: list[str] = []
-        gen_found = False
-        embed_found = False
-
-        for req in required_models:
-            req_base = req.split(":")[0]
-            # Match exact tag or matching base name with :latest
-            matched = any(
-                disc == req or disc == f"{req_base}:latest" or disc.startswith(f"{req_base}:")
-                for disc in discovered_names
-            )
-            if not matched:
-                missing.append(req)
-            if req == generation_model and matched:
-                gen_found = True
-            if req == embedding_model and matched:
-                embed_found = True
+        gen_found = _is_model_available(generation_model, discovered_names)
+        embed_found = _is_model_available(embedding_model, discovered_names)
+        missing: list[str] = [
+            model
+            for model, found in ((generation_model, gen_found), (embedding_model, embed_found))
+            if not found
+        ]
 
         return PreflightReport(
             server_running=True,
@@ -114,7 +127,7 @@ def check_ollama_status(
             server_running=False,
             generation_model_available=False,
             embedding_model_available=False,
-            missing_models=required_models,
+            missing_models=list(required_models),
             discovered_models=[],
             status_message="Could not connect to Ollama. Ensure 'ollama serve' is running.",
         )
@@ -133,7 +146,7 @@ def main() -> int:
     print("─── Running Stage 0 Preflight Probe ───")
     try:
         result = check_ollama_status()
-    except Exception as exc:  # pylint: disable=broad-except
+    except Exception as exc:
         print(f"[FATAL ERROR] Unexpected exception during preflight probe: {exc}", file=sys.stderr)
         return 2
 
