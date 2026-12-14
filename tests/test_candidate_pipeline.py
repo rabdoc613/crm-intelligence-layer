@@ -12,18 +12,23 @@ def test_candidate_pipeline_execution_in_memory() -> None:
         """
         CREATE TABLE accounts (
             account_id VARCHAR PRIMARY KEY,
-            account_name VARCHAR NOT NULL,
+            name VARCHAR NOT NULL,
             domain VARCHAR,
+            normalized_domain VARCHAR,
+            industry VARCHAR,
+            country VARCHAR,
             phone VARCHAR,
-            billing_address_1 VARCHAR,
-            billing_postal_code VARCHAR,
-            account_status VARCHAR,
-            source VARCHAR
+            billing_address VARCHAR,
+            created_at TIMESTAMP,
+            is_active BOOLEAN DEFAULT TRUE,
+            source_system VARCHAR NOT NULL,
+            external_id VARCHAR,
+            metadata JSON
         );
-        INSERT INTO accounts VALUES
-            ('ACC-1', 'Acme Corp', 'acme.com', '555-019-2834', '123 Main St', '94105', 'active', 'crm'),
-            ('ACC-2', 'Acme Corporation, Inc.', 'acme.com', '555-019-2834', '123 Main Street', '94105', 'active', 'crm'),
-            ('ACC-3', 'Globex International', 'globex.io', '555-827-1920', '456 Market St', '94102', 'active', 'crm');
+        INSERT INTO accounts (account_id, name, domain, phone, billing_address, is_active, source_system) VALUES
+            ('ACC-1', 'Acme Corp', 'acme.com', '555-019-2834', '123 Main St, San Francisco, CA 94105', TRUE, 'crm'),
+            ('ACC-2', 'Acme Corporation, Inc.', 'acme.com', '555-019-2834', '123 Main Street, SF, CA 94105', TRUE, 'crm'),
+            ('ACC-3', 'Globex International', 'globex.io', '555-827-1920', '456 Market St, San Francisco, CA 94102', TRUE, 'crm');
         """
     )
 
@@ -37,8 +42,9 @@ def test_candidate_pipeline_execution_in_memory() -> None:
     assert pair.composite_score >= 0.85
 
     # Verify table write
-    stored = conn.execute("SELECT COUNT(*) FROM candidate_pairs").fetchone()[0]
-    assert stored == 1
+    row = conn.execute("SELECT COUNT(*) FROM candidate_pairs").fetchone()
+    assert row is not None
+    assert row[0] == 1
 
 
 def test_reflexive_deduplication() -> None:
@@ -47,17 +53,22 @@ def test_reflexive_deduplication() -> None:
         """
         CREATE TABLE accounts (
             account_id VARCHAR PRIMARY KEY,
-            account_name VARCHAR NOT NULL,
+            name VARCHAR NOT NULL,
             domain VARCHAR,
+            normalized_domain VARCHAR,
+            industry VARCHAR,
+            country VARCHAR,
             phone VARCHAR,
-            billing_address_1 VARCHAR,
-            billing_postal_code VARCHAR,
-            account_status VARCHAR,
-            source VARCHAR
+            billing_address VARCHAR,
+            created_at TIMESTAMP,
+            is_active BOOLEAN DEFAULT TRUE,
+            source_system VARCHAR NOT NULL,
+            external_id VARCHAR,
+            metadata JSON
         );
-        INSERT INTO accounts VALUES
-            ('ACC-1', 'Wayne Enterprises', 'wayne.com', '555-111-2222', '100 Gotham Way', '10001', 'active', 'crm'),
-            ('ACC-2', 'Wayne Enterprises LLC', 'wayne.com', '555-111-2222', '100 Gotham Way', '10001', 'active', 'crm');
+        INSERT INTO accounts (account_id, name, domain, phone, billing_address, is_active, source_system) VALUES
+            ('ACC-1', 'Wayne Enterprises', 'wayne.com', '555-111-2222', '100 Gotham Way, Gotham, NY 10001', TRUE, 'crm'),
+            ('ACC-2', 'Wayne Enterprises LLC', 'wayne.com', '555-111-2222', '100 Gotham Way, Gotham, NY 10001', TRUE, 'crm');
         """
     )
     pairs = generate_candidate_pairs(conn=conn, min_score=0.50)

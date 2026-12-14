@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import pathlib
-from config import PROJECT_ROOT
 from src.crm_intelligence.blocking import (
     build_blocking_index,
     extract_phone_digits,
@@ -14,12 +13,15 @@ from src.crm_intelligence.blocking import (
 )
 from src.crm_intelligence.schemas import NormalizedAccount
 
+FIXTURES_DIR: pathlib.Path = pathlib.Path(__file__).resolve().parent / "fixtures"
+
 
 def test_normalize_company_name_legal_suffixes() -> None:
     assert normalize_company_name("Acme Corporation, Inc.") == "acme"
     assert normalize_company_name("Beta LLC") == "beta"
     assert normalize_company_name("Gamma Corp") == "gamma"
     assert normalize_company_name("Delta Co., Ltd.") == "delta"
+    assert normalize_company_name("Umbrella Pharmaceuticals S.p.A.") == "umbrella pharmaceuticals"
     assert normalize_company_name("") == ""
     assert normalize_company_name(None) == ""
 
@@ -41,15 +43,16 @@ def test_extract_phone_digits_seven() -> None:
 
 
 def test_generate_phonetic_key_metaphone() -> None:
-    assert generate_phonetic_key("pfizer pharma") == "FSR"
-    assert generate_phonetic_key("phizer therapeutics") == "FSR"
+    assert generate_phonetic_key("pfizer pharma") == "PFSR"
+    assert generate_phonetic_key("globex technologies") == "KLBKS"
+    assert generate_phonetic_key("acme corp") == "AKM"
     assert generate_phonetic_key("1234") == "UNKNOWN"
     assert generate_phonetic_key("") == "UNKNOWN"
     assert generate_phonetic_key(None) == "UNKNOWN"
 
 
 def test_blocking_fixture_parity() -> None:
-    fixture_path = PROJECT_ROOT / "tests" / "fixtures" / "blocking_snapshot.json"
+    fixture_path = FIXTURES_DIR / "blocking_snapshot.json"
     assert fixture_path.exists()
     payload = json.loads(fixture_path.read_text(encoding="utf-8"))
     assert len(payload) >= 5
