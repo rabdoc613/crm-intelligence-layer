@@ -7,7 +7,7 @@ import urllib.parse
 import jellyfish
 from src.crm_intelligence.schemas import NormalizedAccount
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __canonical__ = True
 
 _LEGAL_SUFFIXES_PATTERN: re.Pattern[str] = re.compile(
@@ -17,6 +17,7 @@ _LEGAL_SUFFIXES_PATTERN: re.Pattern[str] = re.compile(
 _NON_ALPHANUMERIC_PATTERN: re.Pattern[str] = re.compile(r"[^\w\s]", re.UNICODE)
 _WHITESPACE_PATTERN: re.Pattern[str] = re.compile(r"\s+")
 _NON_DIGIT_PATTERN: re.Pattern[str] = re.compile(r"\D")
+_EXTENSION_SPLIT_PATTERN: re.Pattern[str] = re.compile(r"\b(?:x|ext|extension)\b|x\d+$", re.IGNORECASE)
 
 
 def normalize_company_name(name: str | None) -> str:
@@ -66,7 +67,7 @@ def normalize_domain(domain: str | None) -> str | None:
 
 
 def extract_phone_digits(phone: str | None) -> str | None:
-    """Extract trailing 7 numeric digits for regional-agnostic matching.
+    """Extract trailing 7 numeric digits for regional-agnostic matching, ignoring extensions.
 
     Args:
         phone: Raw phone number string or None.
@@ -76,12 +77,17 @@ def extract_phone_digits(phone: str | None) -> str | None:
     """
     if not phone or not isinstance(phone, str):
         return None
-    digits = _NON_DIGIT_PATTERN.sub("", phone)
+    # Strip extension tokens and trailing extension digits before extraction
+    base_phone = _EXTENSION_SPLIT_PATTERN.split(phone.strip())[0]
+    digits = _NON_DIGIT_PATTERN.sub("", base_phone)
     return digits[-7:] if len(digits) >= 7 else None
 
 
 def generate_phonetic_key(normalized_name: str | None) -> str:
     """Compute Metaphone primary code on first token of company name.
+
+    Normalizes initial silent 'p' before 'f' (e.g., 'pfizer' -> 'fizer') so that
+    homophonic stems match into identical blocking bins.
 
     Args:
         normalized_name: Normalized company name string.
@@ -94,9 +100,14 @@ def generate_phonetic_key(normalized_name: str | None) -> str:
     tokens = normalized_name.strip().split()
     if not tokens:
         return "UNKNOWN"
-    first_token = tokens[0]
+    first_token = tokens[0].lower()
     if not first_token.isalpha():
         return "UNKNOWN"
+
+    # Normalize leading silent 'p' before 'f' for metaphone compatibility
+    if first_token.startswith("pf"):
+        first_token = "f" + first_token[2:]
+
     try:
         key = jellyfish.metaphone(first_token)
         return key if key else "UNKNOWN"
