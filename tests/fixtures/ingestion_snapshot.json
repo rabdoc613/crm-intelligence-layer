@@ -1,0 +1,69 @@
+
+[
+  {
+    "fixture_id": "F_ING_001",
+    "stage": "data_ingestion",
+    "synthetic": true,
+    "input": {
+      "accounts": 10,
+      "tickets": 10,
+      "subscriptions": 10
+    },
+    "expected_output": {
+      "status": "success",
+      "records_ingested": 30,
+      "tables": ["accounts", "tickets", "subscriptions"]
+    }
+  },
+  {
+    "fixture_id": "F_ING_002",
+    "stage": "data_ingestion",
+    "synthetic": true,
+    "input": {
+      "corrupted_table": "subscriptions",
+      "error_payload": "corrupted_cast_value"
+    },
+    "expected_output": {
+      "status": "rolled_back",
+      "error_type": "IngestionError"
+    }
+  },
+  {
+    "fixture_id": "F_ING_003",
+    "stage": "data_ingestion",
+    "synthetic": true,
+    "input": {
+      "missing_file": "accounts.csv"
+    },
+    "expected_output": {
+      "status": "aborted",
+      "error_type": "FileNotFoundError"
+    }
+  },
+  {
+    "fixture_id": "F_ING_004",
+    "stage": "data_ingestion",
+    "synthetic": true,
+    "input": {
+      "header_mismatch_table": "tickets",
+      "missing_column": "source_system"
+    },
+    "expected_output": {
+      "status": "rejected",
+      "error_type": "InvalidInputError"
+    }
+  },
+  {
+    "fixture_id": "F_ING_005",
+    "stage": "data_ingestion",
+    "synthetic": true,
+    "input": {
+      "header_mismatch_table": "accounts",
+      "extra_column": "unregistered_payload_col"
+    },
+    "expected_output": {
+      "status": "rejected",
+      "error_type": "InvalidInputError"
+    }
+  }
+]
