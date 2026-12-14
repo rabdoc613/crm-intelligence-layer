@@ -1,0 +1,1 @@
+"""CRM synthetic generator package."""
