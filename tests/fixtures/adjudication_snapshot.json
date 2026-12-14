@@ -1,0 +1,137 @@
+[
+  {
+    "fixture_id": "hop2_adjudication_001",
+    "stage": "hop2_hybrid_adjudication",
+    "spec_version": "SPEC-20261214-H2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-14",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-001",
+      "composite_score": 0.72,
+      "source_account": {
+        "account_id": "ACC-001",
+        "name": "Acme Global Technologies Inc",
+        "domain": "acmetech.com"
+      },
+      "target_account": {
+        "account_id": "ACC-002",
+        "name": "Acme Global Tech",
+        "domain": "acmetech.com"
+      }
+    },
+    "expected_output": {
+      "decision": "MERGE",
+      "confidence": 0.92,
+      "dominant_signal": "domain"
+    }
+  },
+  {
+    "fixture_id": "hop2_adjudication_002",
+    "stage": "hop2_hybrid_adjudication",
+    "spec_version": "SPEC-20261214-H2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-14",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-002",
+      "composite_score": 0.58,
+      "source_account": {
+        "account_id": "ACC-003",
+        "name": "Pinnacle Logistics LLC",
+        "domain": "pinnacle-us.com"
+      },
+      "target_account": {
+        "account_id": "ACC-004",
+        "name": "Pinnacle Financial Advisory",
+        "domain": "pinnaclefin.com"
+      }
+    },
+    "expected_output": {
+      "decision": "DISTINCT",
+      "confidence": 0.85,
+      "dominant_signal": "domain"
+    }
+  },
+  {
+    "fixture_id": "hop2_adjudication_003",
+    "stage": "hop2_hybrid_adjudication",
+    "spec_version": "SPEC-20261214-H2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-14",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-003",
+      "composite_score": 0.81,
+      "source_account": {
+        "account_id": "ACC-005",
+        "name": "Summit Health Solutions",
+        "domain": null
+      },
+      "target_account": {
+        "account_id": "ACC-006",
+        "name": "Summit Health Medical Group",
+        "domain": "summithealth.org"
+      }
+    },
+    "expected_output": {
+      "decision": "NEEDS_HUMAN",
+      "confidence": 0.65,
+      "dominant_signal": "name"
+    }
+  },
+  {
+    "fixture_id": "hop2_adjudication_004",
+    "stage": "hop2_hybrid_adjudication",
+    "spec_version": "SPEC-20261214-H2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-14",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-004",
+      "composite_score": 0.89,
+      "source_account": {
+        "account_id": "ACC-007",
+        "name": "Apex Cloud Systems",
+        "domain": "apexcloud.io"
+      },
+      "target_account": {
+        "account_id": "ACC-008",
+        "name": "Apex Cloud Corp",
+        "domain": "apexcloud.io"
+      }
+    },
+    "expected_output": {
+      "decision": "MERGE",
+      "confidence": 0.95,
+      "dominant_signal": "ticket_overlap"
+    }
+  },
+  {
+    "fixture_id": "hop2_adjudication_005",
+    "stage": "hop2_hybrid_adjudication",
+    "spec_version": "SPEC-20261214-H2",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-14",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-005",
+      "composite_score": 0.45,
+      "source_account": {
+        "account_id": "ACC-009",
+        "name": "Beacon Media Partners",
+        "domain": "beaconmedia.co"
+      },
+      "target_account": {
+        "account_id": "ACC-010",
+        "name": "Beacon Analytics Labs",
+        "domain": "beacondata.com"
+      }
+    },
+    "expected_output": {
+      "decision": "DISTINCT",
+      "confidence": 0.89,
+      "dominant_signal": "domain"
+    }
+  }
+]
