@@ -35,15 +35,22 @@ def test_normalize_domain_schemes() -> None:
     assert normalize_domain(None) is None
 
 
-def test_extract_phone_digits_seven() -> None:
+def test_extract_phone_digits_seven_and_extensions() -> None:
     assert extract_phone_digits("+1 (555) 019-2834") == "0192834"
     assert extract_phone_digits("555-1234") == "5551234"
+    assert extract_phone_digits("001-809-239-8495x85857") == "2398495"
+    assert extract_phone_digits("+1-401-495-5702 ext 1095") == "4955702"
+    assert extract_phone_digits("(377)657-8399 extension 46236") == "6578399"
     assert extract_phone_digits("123") is None
     assert extract_phone_digits(None) is None
 
 
-def test_generate_phonetic_key_metaphone() -> None:
-    assert generate_phonetic_key("pfizer pharma") == "PFSR"
+def test_generate_phonetic_key_metaphone_homophones() -> None:
+    # Spec §4 requirement: "Pfizer" and "Phizer" yield matching phonetic stems
+    key_pfizer = generate_phonetic_key("pfizer pharma")
+    key_phizer = generate_phonetic_key("phizer therapeutics")
+    assert key_pfizer == key_phizer
+    assert key_pfizer == "FSR"
     assert generate_phonetic_key("globex technologies") == "KLBKS"
     assert generate_phonetic_key("acme corp") == "AKM"
     assert generate_phonetic_key("1234") == "UNKNOWN"

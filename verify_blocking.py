@@ -6,7 +6,7 @@ import sys
 from src.crm_intelligence.candidate_pipeline import generate_candidate_pairs
 from src.crm_intelligence.errors import DatabaseError
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __canonical__ = True
 
 
@@ -27,7 +27,9 @@ def main() -> int:
             print("WARNING: Zero candidate pairs found above score threshold.")
             return 1
 
-        for idx, p in enumerate(pairs[:5], start=1):
+        # Surface highest-confidence candidate pairs first
+        sorted_pairs = sorted(pairs, key=lambda p: p.composite_score, reverse=True)
+        for idx, p in enumerate(sorted_pairs[:5], start=1):
             print(
                 f"  [{idx}] {p.source_account_id} <-> {p.target_account_id} "
                 f"| score: {p.composite_score:.4f} | blocks: {p.block_type}"
