@@ -22,7 +22,7 @@ from src.crm_intelligence.schemas import (
 )
 from src.crm_intelligence.vector_store import query_semantic_chunks
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __canonical__ = True
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
@@ -74,30 +74,31 @@ def fetch_structured_context(
         ).fetchone()
         ticket_count = int(ticket_count_res[0]) if ticket_count_res else 0
 
-        # 3. Contact email domains
+        # 3. Contact email domains (derived from tickets contact_email)
         contact_rows = duckdb_conn.execute(
             """
-            SELECT DISTINCT 
-                split_part(email, '@', 2) AS domain_part
-            FROM contacts
-            WHERE account_id = ? AND email IS NOT NULL AND length(trim(email)) > 0
+            SELECT DISTINCT split_part(contact_email, '@', 2) AS domain_part
+            FROM tickets
+            WHERE account_id = ?
+              AND contact_email IS NOT NULL
+              AND position('@' IN contact_email) > 0
             """,
             [account_id],
         ).fetchall()
         email_domains = tuple(
-            row[0] for row in contact_rows if row[0] and row[0].strip()
+            sorted(row[0].strip().lower() for row in contact_rows if row[0] and row[0].strip())
         )
 
-        # 4. Active MRR sum
+        # 4. Active MRR sum (converted from mrr_cents)
         mrr_res = duckdb_conn.execute(
             """
-            SELECT coalesce(sum(mrr_amount), 0.0) 
-            FROM subscriptions 
-            WHERE account_id = ? AND status = 'ACTIVE'
+            SELECT coalesce(sum(mrr_cents), 0) / 100.0
+            FROM subscriptions
+            WHERE account_id = ? AND lower(status) = 'active'
             """,
             [account_id],
         ).fetchone()
-        active_mrr = float(mrr_res[0]) if mrr_res else 0.0
+        active_mrr = float(mrr_res[0]) if mrr_res and mrr_res[0] is not None else 0.0
 
         return StructuredAccountContext(
             account_id=str(acc_id),
@@ -132,7 +133,6 @@ def assemble_hybrid_context(
     source_ctx = fetch_structured_context(duckdb_conn, source_id)
     target_ctx = fetch_structured_context(duckdb_conn, target_id)
 
-    # Synthesize semantic query string from names and domains
     search_terms = [
         source_ctx.name,
         target_ctx.name,

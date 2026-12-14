@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import pathlib
 import time
-from typing import Any, Final
+from typing import Any, Final, cast
 import chromadb
 from chromadb.config import Settings as ChromaSettings
 import duckdb
@@ -22,16 +22,27 @@ from config import (
     REQUEST_TIMEOUT_SECONDS,
 )
 from src.crm_intelligence.errors import (
-    ConfigurationError,
     ServiceUnavailableError,
     VectorStoreError,
 )
 from src.crm_intelligence.schemas import TextChunk
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __canonical__ = True
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
+
+_UPSERT_BATCH_SIZE: Final[int] = 500
+
+
+def _table_columns(duckdb_conn: duckdb.DuckDBPyConnection, table: str) -> set[str]:
+    """Return lowercase column names for a DuckDB table (empty set if absent)."""
+    rows = duckdb_conn.execute(
+        "SELECT lower(column_name) FROM information_schema.columns "
+        "WHERE lower(table_name) = ?",
+        [table.lower()],
+    ).fetchall()
+    return {str(r[0]) for r in rows}
 
 
 def chunk_text_content(
@@ -57,12 +68,10 @@ def chunk_text_content(
             f"overlap must be non-negative and < chunk_size ({chunk_size}), got {overlap}"
         )
 
-    # Approximate token-level splitting via whitespace-aware windowing
     words = cleaned.split()
     if not words:
         return []
 
-    # If short text, return as single chunk
     if len(cleaned) <= chunk_size:
         return [cleaned]
 
@@ -146,84 +155,72 @@ def populate_vector_store(
     duckdb_conn: duckdb.DuckDBPyConnection,
     collection: Any,
 ) -> int:
-    """Extract tickets and notes from DuckDB, chunk, embed, and upsert to ChromaDB."""
+    """Extract ticket descriptions (and account notes if present), chunk, embed, upsert."""
     try:
-        # 1. Fetch tickets
         ticket_rows = duckdb_conn.execute(
             """
-            SELECT ticket_id, account_id, body 
-            FROM tickets 
-            WHERE body IS NOT NULL AND length(trim(body)) > 0
+            SELECT ticket_id, account_id, description
+            FROM tickets
+            WHERE description IS NOT NULL
+              AND account_id IS NOT NULL
+              AND length(trim(description)) > 0
             """
         ).fetchall()
 
-        # 2. Fetch account notes
-        note_rows = duckdb_conn.execute(
-            """
-            SELECT account_id, notes 
-            FROM accounts 
-            WHERE notes IS NOT NULL AND length(trim(notes)) > 0
-            """
-        ).fetchall()
+        note_rows: list[tuple[Any, Any]] = []
+        if "notes" in _table_columns(duckdb_conn, "accounts"):
+            note_rows = duckdb_conn.execute(
+                """
+                SELECT account_id, notes
+                FROM accounts
+                WHERE notes IS NOT NULL AND length(trim(notes)) > 0
+                """
+            ).fetchall()
+        else:
+            logger.info("accounts.notes column absent; indexing ticket descriptions only.")
     except Exception as exc:
         raise VectorStoreError(f"Failed to read unstructured data from DuckDB: {exc}") from exc
 
-    total_chunks = 0
+    sources: list[tuple[str, str, str, str, str]] = [
+        ("ticket", "ticket_body", str(tid), str(aid), str(txt))
+        for tid, aid, txt in ticket_rows
+    ] + [
+        ("note", "account_notes", str(aid), str(aid), str(txt))
+        for aid, txt in note_rows
+    ]
+
     ids: list[str] = []
     embeddings: list[list[float]] = []
     documents: list[str] = []
     metadatas: list[dict[str, Any]] = []
 
-    # Process Tickets
-    for ticket_id, account_id, body in ticket_rows:
-        chunks = chunk_text_content(str(body))
-        for idx, chunk_str in enumerate(chunks):
-            chunk_id = f"ticket_{ticket_id}_{idx}"
-            emb = generate_embedding(chunk_str)
-            ids.append(chunk_id)
-            embeddings.append(emb)
+    for prefix, source_type, source_id, account_id, text in sources:
+        for idx, chunk_str in enumerate(chunk_text_content(text)):
+            ids.append(f"{prefix}_{source_id}_{idx}")
+            embeddings.append(generate_embedding(chunk_str))
             documents.append(chunk_str)
             metadatas.append(
                 {
-                    "source_type": "ticket_body",
-                    "source_id": str(ticket_id),
-                    "account_id": str(account_id),
+                    "source_type": source_type,
+                    "source_id": source_id,
+                    "account_id": account_id,
                     "chunk_index": idx,
                 }
             )
-            total_chunks += 1
 
-    # Process Account Notes
-    for account_id, notes in note_rows:
-        chunks = chunk_text_content(str(notes))
-        for idx, chunk_str in enumerate(chunks):
-            chunk_id = f"note_{account_id}_{idx}"
-            emb = generate_embedding(chunk_str)
-            ids.append(chunk_id)
-            embeddings.append(emb)
-            documents.append(chunk_str)
-            metadatas.append(
-                {
-                    "source_type": "account_notes",
-                    "source_id": str(account_id),
-                    "account_id": str(account_id),
-                    "chunk_index": idx,
-                }
-            )
-            total_chunks += 1
-
-    if total_chunks > 0:
-        try:
+    try:
+        for start in range(0, len(ids), _UPSERT_BATCH_SIZE):
+            end = start + _UPSERT_BATCH_SIZE
             collection.upsert(
-                ids=ids,
-                embeddings=embeddings,
-                documents=documents,
-                metadatas=metadatas,
+                ids=ids[start:end],
+                embeddings=embeddings[start:end],
+                documents=documents[start:end],
+                metadatas=metadatas[start:end],
             )
-        except Exception as exc:
-            raise VectorStoreError(f"Failed to upsert chunks into ChromaDB: {exc}") from exc
+    except Exception as exc:
+        raise VectorStoreError(f"Failed to upsert chunks into ChromaDB: {exc}") from exc
 
-    return total_chunks
+    return len(ids)
 
 
 def query_semantic_chunks(
@@ -240,10 +237,11 @@ def query_semantic_chunks(
         raise ValueError(f"top_k must be positive, got {top_k}")
 
     emb = generate_embedding(query_text)
+    account_id = next(iter(account_ids))
     filter_expr = (
         {"account_id": {"$in": list(account_ids)}}
         if len(account_ids) > 1
-        else {"account_id": account_ids[0]}
+        else {"account_id": account_id}
     )
 
     try:
@@ -255,14 +253,22 @@ def query_semantic_chunks(
     except Exception as exc:
         raise VectorStoreError(f"ChromaDB semantic query execution failed: {exc}") from exc
 
-    retrieved: list[TextChunk] = []
-    if not results or not results.get("ids") or not results["ids"][0]:
+    if not isinstance(results, dict):
         return []
 
+    ids = cast(list[list[str]], results.get("ids") or [])
+    documents = cast(list[list[str]], results.get("documents") or [])
+    metadatas = cast(list[list[dict[str, Any]]], results.get("metadatas") or [])
+    if not ids or not documents or not metadatas:
+        return []
+    if not ids[0] or not documents[0] or not metadatas[0]:
+        return []
+
+    retrieved: list[TextChunk] = []
     for chunk_id, doc, meta in zip(
-        results["ids"][0],
-        results["documents"][0],
-        results["metadatas"][0],
+        ids[0],
+        documents[0],
+        metadatas[0],
     ):
         retrieved.append(
             TextChunk(
