@@ -1,6 +1,6 @@
 """Immutable Data Envelopes and Schemas for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Consolidated Phase H0, H1 & H2 Schemas.
+CRM Intelligence Layer — Reconciled Phase H0, H1 & H2 Schemas.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Final, Sequence
 from pydantic import BaseModel, ConfigDict, Field
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 __canonical__ = True
 
 # ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
@@ -91,27 +91,40 @@ class NormalizedAccount:
     """Immutable normalized account representation for Hop 1 blocking."""
 
     account_id: str
-    original_name: str
+    raw_name: str
     normalized_name: str
-    cleaned_domain: str | None
-    phone_digits: str | None
-    ein_cleaned: str | None
-    raw_address: str | None
-    primary_metaphone: str | None
-    secondary_metaphone: str | None
-    first_token_metaphone: str | None
-    first_token_normalized: str | None
+    clean_domain: str | None = None
+    phonetic_key: str | None = None
+    phone_digits: str | None = None
+    address_tokens: tuple[str, ...] = field(default_factory=tuple)
+    source_system: str | None = None
+    ein_cleaned: str | None = None
+    raw_address: str | None = None
+    primary_metaphone: str | None = None
+    secondary_metaphone: str | None = None
+    first_token_metaphone: str | None = None
+    first_token_normalized: str | None = None
+
+    @property
+    def original_name(self) -> str:
+        """Alias for raw_name."""
+        return self.raw_name
+
+    @property
+    def cleaned_domain(self) -> str | None:
+        """Alias for clean_domain."""
+        return self.clean_domain
 
 
 @dataclass(frozen=True)
 class CandidateScoreBreakdown:
     """Immutable component-level score audit envelope."""
 
-    domain_exact: bool
-    domain_score: float
-    name_jaro_winkler: float
-    name_levenshtein: float
-    composite_score: float
+    domain_exact: bool = False
+    domain_score: float = 0.0
+    name_jaro_winkler: float = 0.0
+    name_levenshtein: float = 0.0
+    composite_score: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -121,9 +134,14 @@ class CandidatePair:
     pair_id: str
     source_account_id: str
     target_account_id: str
-    rule_id: str
-    composite_score: float
-    score_breakdown: CandidateScoreBreakdown
+    block_type: str = "phonetic_domain"
+    composite_score: float = 0.0
+    name_similarity: float = 0.0
+    address_similarity: float = 0.0
+    exact_domain_match: bool = False
+    exact_phone_match: bool = False
+    rule_id: str = ""
+    score_breakdown: CandidateScoreBreakdown | None = None
 
 
 # ── Phase H2 Vector Store & Hybrid Context Schemas (IFC-001) ─────────────────

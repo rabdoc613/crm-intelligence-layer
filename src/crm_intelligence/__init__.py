@@ -48,7 +48,7 @@ from src.crm_intelligence.adjudication_pipeline import (
     execute_adjudication_pipeline,
 )
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 __canonical__ = True
 
 __all__ = [
