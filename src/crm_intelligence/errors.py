@@ -1,41 +1,41 @@
-"""Canonical exception taxonomy for RySD CRM Intelligence Layer."""
+"""Custom Exception Taxonomy for CRM Intelligence Layer.
+
+CRM Intelligence Layer — Phase H2
+"""
 
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "1.2.0"
 __canonical__ = True
 
 
 class CrmIntelligenceError(Exception):
-    """Base exception for all domain errors. Default exit code 2."""
-    exit_code: int = 2
+    """Base exception for all CRM Intelligence Layer errors."""
 
 
 class ConfigurationError(CrmIntelligenceError):
-    """Raised on invalid environment variables or path anchoring failures."""
-    exit_code: int = 1
-
-
-class InvalidInputError(CrmIntelligenceError):
-    """Raised when input records or CSV headers fail structural contracts."""
-    exit_code: int = 1
-
-
-class ServiceUnavailableError(CrmIntelligenceError):
-    """Raised when external daemon (Ollama) is offline or times out."""
-    exit_code: int = 2
-
-
-class MalformedResponseError(CrmIntelligenceError):
-    """Raised when external daemon returns non-JSON or schema-invalid payloads."""
-    exit_code: int = 2
+    """Raised when environment settings or configuration paths fail validation."""
 
 
 class DatabaseError(CrmIntelligenceError):
-    """Raised on internal DuckDB SQL or transaction aborts."""
-    exit_code: int = 2
+    """Raised when relational database operations fail."""
 
 
-class IngestionError(DatabaseError):
-    """Raised when transactional CSV ingestion aborts and rolls back."""
-    exit_code: int = 2
+class ServiceUnavailableError(CrmIntelligenceError):
+    """Raised when external daemons (e.g. Ollama localhost) are unreachable."""
+
+
+class MalformedResponseError(CrmIntelligenceError):
+    """Raised when an external API response fails parsing or schema contracts."""
+
+
+class InvalidInputError(CrmIntelligenceError):
+    """Raised when function arguments violate input preconditions or type bounds."""
+
+
+class VectorStoreError(CrmIntelligenceError):
+    """Raised when ChromaDB initialization, embedding generation, or querying fails."""
+
+
+class AdjudicationError(CrmIntelligenceError):
+    """Raised when LLM inference, schema validation, or decision persistence fails."""

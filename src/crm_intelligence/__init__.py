@@ -1,56 +1,84 @@
-"""RySD CRM Intelligence Layer Core Package."""
+"""CRM Intelligence Layer — Core Package.
 
-from src.crm_intelligence.blocking import (
-    build_blocking_index,
-    extract_phone_digits,
-    generate_phonetic_key,
-    normalize_company_name,
-    normalize_domain,
-)
-from src.crm_intelligence.candidate_pipeline import generate_candidate_pairs
-from src.crm_intelligence.db import get_db_connection, init_schema
+Phase H2: Vector Embedding, Hybrid Context Assembly & Local LLM Adjudication.
+"""
+
+from __future__ import annotations
+
 from src.crm_intelligence.errors import (
+    AdjudicationError,
     ConfigurationError,
     CrmIntelligenceError,
     DatabaseError,
-    IngestionError,
     InvalidInputError,
     MalformedResponseError,
     ServiceUnavailableError,
+    VectorStoreError,
 )
 from src.crm_intelligence.schemas import (
-    CandidatePair,
-    NormalizedAccount,
-    OllamaModelTag,
+    DECISION_JSON_SCHEMA,
+    AdjudicationDecision,
+    HybridContextPayload,
+    OllamaModelInfo,
     OllamaTagsResponse,
     PreflightReport,
+    StructuredAccountContext,
+    TextChunk,
 )
-from src.crm_intelligence.scoring import calculate_string_similarities, compute_composite_score
+from src.crm_intelligence.vector_store import (
+    chunk_text_content,
+    generate_embedding,
+    initialize_vector_store,
+    populate_vector_store,
+    query_semantic_chunks,
+)
+from src.crm_intelligence.context_assembler import (
+    assemble_hybrid_context,
+    fetch_structured_context,
+)
+from src.crm_intelligence.adjudicator import (
+    adjudicate_candidate_pair,
+    format_adjudication_prompt,
+    validate_adjudication_response,
+)
+from src.crm_intelligence.adjudication_pipeline import (
+    execute_adjudication_pipeline,
+)
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __canonical__ = True
 
 __all__ = [
+    # Errors
     "CrmIntelligenceError",
     "ConfigurationError",
-    "InvalidInputError",
+    "DatabaseError",
     "ServiceUnavailableError",
     "MalformedResponseError",
-    "DatabaseError",
-    "IngestionError",
-    "OllamaModelTag",
+    "InvalidInputError",
+    "VectorStoreError",
+    "AdjudicationError",
+    # Schemas
+    "DECISION_JSON_SCHEMA",
+    "OllamaModelInfo",
     "OllamaTagsResponse",
     "PreflightReport",
-    "NormalizedAccount",
-    "CandidatePair",
-    "normalize_company_name",
-    "normalize_domain",
-    "extract_phone_digits",
-    "generate_phonetic_key",
-    "build_blocking_index",
-    "calculate_string_similarities",
-    "compute_composite_score",
-    "generate_candidate_pairs",
-    "get_db_connection",
-    "init_schema",
+    "TextChunk",
+    "StructuredAccountContext",
+    "HybridContextPayload",
+    "AdjudicationDecision",
+    # Vector Store
+    "chunk_text_content",
+    "generate_embedding",
+    "initialize_vector_store",
+    "populate_vector_store",
+    "query_semantic_chunks",
+    # Context Assembly
+    "fetch_structured_context",
+    "assemble_hybrid_context",
+    # Adjudication
+    "format_adjudication_prompt",
+    "validate_adjudication_response",
+    "adjudicate_candidate_pair",
+    "execute_adjudication_pipeline",
 ]

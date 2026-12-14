@@ -1,4 +1,7 @@
-"""Centralized Configuration Module with Pydantic v2 Validation."""
+"""Centralized Configuration Module with Pydantic v2 Validation.
+
+CRM Intelligence Layer — Phase H2 (Vector Embedding, Hybrid Context Assembly & Local LLM Adjudication)
+"""
 
 from __future__ import annotations
 
@@ -8,7 +11,7 @@ from typing import Final, Mapping
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __canonical__ = True
 
 PROJECT_ROOT: Final[pathlib.Path] = pathlib.Path(__file__).resolve().parent
@@ -21,14 +24,59 @@ class Settings(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
+    # Local Ollama Daemon & Model Configuration
     OLLAMA_HOST: str = Field(default="http://localhost:11434")
     OLLAMA_MODEL: str = Field(default="llama3.2:3b", min_length=1)
     OLLAMA_EMBED_MODEL: str = Field(default="nomic-embed-text", min_length=1)
     REQUEST_TIMEOUT_SECONDS: int = Field(default=120, gt=0, le=3600)
+
+    # Hop 1 Deterministic Blocking Parameters
     BLOCKING_MIN_COMPOSITE_SCORE: float = Field(default=0.65, ge=0.0, le=1.0)
     JARO_WINKLER_WEIGHT: float = Field(default=0.50, ge=0.0, le=1.0)
     LEVENSHTEIN_WEIGHT: float = Field(default=0.30, ge=0.0, le=1.0)
     EXACT_DOMAIN_BONUS: float = Field(default=0.20, ge=0.0, le=1.0)
+
+    # Hop 2 Vector Store (ChromaDB) Configuration
+    CHROMA_PERSIST_DIR: pathlib.Path = Field(
+        default=PROJECT_ROOT / "data" / "chroma_db",
+        description="Persistent directory path for ChromaDB vector storage",
+    )
+    CHROMA_COLLECTION_NAME: str = Field(
+        default="crm_unstructured_v1",
+        description="ChromaDB collection identifier for CRM text embeddings",
+    )
+    EMBEDDING_MODEL_NAME: str = Field(
+        default="nomic-embed-text",
+        description="Ollama embedding model name",
+    )
+
+    # Hop 2 Local LLM Adjudication Parameters
+    ADJUDICATION_MODEL_NAME: str = Field(
+        default="llama3.2:3b",
+        description="Primary Ollama model for LLM duplicate adjudication",
+    )
+    ADJUDICATION_TEMPERATURE: float = Field(
+        default=0.1,
+        ge=0.0,
+        le=1.0,
+        description="Inference temperature for deterministic LLM adjudication",
+    )
+    ADJUDICATION_TOP_P: float = Field(
+        default=0.9,
+        ge=0.0,
+        le=1.0,
+        description="Top-p sampling parameter for adjudication",
+    )
+    ADJUDICATION_MAX_TOKENS: int = Field(
+        default=400,
+        ge=50,
+        le=2048,
+        description="Max tokens generated for structured adjudication JSON",
+    )
+    ADJUDICATION_SEED: int = Field(
+        default=42,
+        description="Random seed for deterministic LLM reproducibility",
+    )
 
 
 def load_settings(env_override: Mapping[str, str] | None = None) -> Settings:
@@ -48,20 +96,39 @@ def load_settings(env_override: Mapping[str, str] | None = None) -> Settings:
 
 _SETTINGS: Final[Settings] = load_settings()
 
+# Base Ollama URLs & Endpoints
 OLLAMA_BASE_URL: Final[str] = _SETTINGS.OLLAMA_HOST.rstrip("/")
 TAGS_ENDPOINT: Final[str] = f"{OLLAMA_BASE_URL}/api/tags"
+GENERATE_ENDPOINT: Final[str] = f"{OLLAMA_BASE_URL}/api/generate"
+EMBEDDINGS_ENDPOINT: Final[str] = f"{OLLAMA_BASE_URL}/api/embeddings"
+
+# Model Designations
 OLLAMA_GENERATION_MODEL: Final[str] = _SETTINGS.OLLAMA_MODEL
 OLLAMA_EMBEDDING_MODEL: Final[str] = _SETTINGS.OLLAMA_EMBED_MODEL
 REQUEST_TIMEOUT_SECONDS: Final[int] = _SETTINGS.REQUEST_TIMEOUT_SECONDS
 
+# Hop 1 Scoring Weights
 BLOCKING_MIN_COMPOSITE_SCORE: Final[float] = _SETTINGS.BLOCKING_MIN_COMPOSITE_SCORE
 JARO_WINKLER_WEIGHT: Final[float] = _SETTINGS.JARO_WINKLER_WEIGHT
 LEVENSHTEIN_WEIGHT: Final[float] = _SETTINGS.LEVENSHTEIN_WEIGHT
 EXACT_DOMAIN_BONUS: Final[float] = _SETTINGS.EXACT_DOMAIN_BONUS
 
+# Hop 2 Vector & LLM Constants
+CHROMA_PERSIST_DIR: Final[pathlib.Path] = _SETTINGS.CHROMA_PERSIST_DIR
+CHROMA_COLLECTION_NAME: Final[str] = _SETTINGS.CHROMA_COLLECTION_NAME
+EMBEDDING_MODEL_NAME: Final[str] = _SETTINGS.EMBEDDING_MODEL_NAME
+ADJUDICATION_MODEL_NAME: Final[str] = _SETTINGS.ADJUDICATION_MODEL_NAME
+ADJUDICATION_TEMPERATURE: Final[float] = _SETTINGS.ADJUDICATION_TEMPERATURE
+ADJUDICATION_TOP_P: Final[float] = _SETTINGS.ADJUDICATION_TOP_P
+ADJUDICATION_MAX_TOKENS: Final[int] = _SETTINGS.ADJUDICATION_MAX_TOKENS
+ADJUDICATION_SEED: Final[int] = _SETTINGS.ADJUDICATION_SEED
+
+# Directory & Schema Paths
 DATA_DIR: Final[pathlib.Path] = PROJECT_ROOT / "data"
 SYNTHETIC_DIR: Final[pathlib.Path] = DATA_DIR / "synthetic"
 SQL_DIR: Final[pathlib.Path] = PROJECT_ROOT / "sql"
+PROMPT_DIR: Final[pathlib.Path] = PROJECT_ROOT / "prompts"
 SCHEMA_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "schema.sql"
 CANDIDATE_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "candidate_schema.sql"
+ADJUDICATION_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "adjudication_schema.sql"
 DUCKDB_PATH: Final[pathlib.Path] = SYNTHETIC_DIR / "crm_records.duckdb"

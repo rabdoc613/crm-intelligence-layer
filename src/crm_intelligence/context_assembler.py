@@ -1,0 +1,168 @@
+"""Hybrid Relational SQL and Semantic Context Assembler.
+
+CRM Intelligence Layer — Phase H2
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any, Final
+import duckdb
+
+from src.crm_intelligence.errors import (
+    DatabaseError,
+    InvalidInputError,
+    VectorStoreError,
+)
+from src.crm_intelligence.schemas import (
+    HybridContextPayload,
+    StructuredAccountContext,
+    TextChunk,
+)
+from src.crm_intelligence.vector_store import query_semantic_chunks
+
+__version__ = "1.0.0"
+__canonical__ = True
+
+logger: Final[logging.Logger] = logging.getLogger(__name__)
+
+
+def fetch_structured_context(
+    duckdb_conn: duckdb.DuckDBPyConnection,
+    account_id: str,
+) -> StructuredAccountContext:
+    """Retrieve deterministic relational facts for an account ID from DuckDB."""
+    if not account_id or not account_id.strip():
+        raise InvalidInputError("account_id must be a non-empty string.")
+
+    try:
+        # 1. Base account query
+        account_row = duckdb_conn.execute(
+            """
+            SELECT 
+                account_id,
+                name,
+                domain,
+                phone,
+                billing_address,
+                industry,
+                source_system
+            FROM accounts
+            WHERE account_id = ?
+            """,
+            [account_id],
+        ).fetchone()
+
+        if account_row is None:
+            raise InvalidInputError(f"Account ID '{account_id}' not found in database.")
+
+        (
+            acc_id,
+            name,
+            domain,
+            phone,
+            billing_address,
+            industry,
+            source_system,
+        ) = account_row
+
+        # 2. Support ticket count
+        ticket_count_res = duckdb_conn.execute(
+            "SELECT count(*) FROM tickets WHERE account_id = ?",
+            [account_id],
+        ).fetchone()
+        ticket_count = int(ticket_count_res[0]) if ticket_count_res else 0
+
+        # 3. Contact email domains
+        contact_rows = duckdb_conn.execute(
+            """
+            SELECT DISTINCT 
+                split_part(email, '@', 2) AS domain_part
+            FROM contacts
+            WHERE account_id = ? AND email IS NOT NULL AND length(trim(email)) > 0
+            """,
+            [account_id],
+        ).fetchall()
+        email_domains = tuple(
+            row[0] for row in contact_rows if row[0] and row[0].strip()
+        )
+
+        # 4. Active MRR sum
+        mrr_res = duckdb_conn.execute(
+            """
+            SELECT coalesce(sum(mrr_amount), 0.0) 
+            FROM subscriptions 
+            WHERE account_id = ? AND status = 'ACTIVE'
+            """,
+            [account_id],
+        ).fetchone()
+        active_mrr = float(mrr_res[0]) if mrr_res else 0.0
+
+        return StructuredAccountContext(
+            account_id=str(acc_id),
+            name=str(name),
+            domain=str(domain) if domain else None,
+            phone=str(phone) if phone else None,
+            billing_address=str(billing_address) if billing_address else None,
+            industry=str(industry) if industry else None,
+            source_system=str(source_system),
+            ticket_count=ticket_count,
+            contact_email_domains=email_domains,
+            active_mrr_usd=active_mrr,
+        )
+    except InvalidInputError:
+        raise
+    except Exception as exc:
+        raise DatabaseError(
+            f"Failed to query structured context for account {account_id}: {exc}"
+        ) from exc
+
+
+def assemble_hybrid_context(
+    duckdb_conn: duckdb.DuckDBPyConnection,
+    collection: Any,
+    pair_id: str,
+    source_id: str,
+    target_id: str,
+) -> HybridContextPayload:
+    """Compose structured SQL telemetry and vector-retrieved chunks for a candidate pair."""
+    t0 = time.perf_counter()
+
+    source_ctx = fetch_structured_context(duckdb_conn, source_id)
+    target_ctx = fetch_structured_context(duckdb_conn, target_id)
+
+    # Synthesize semantic query string from names and domains
+    search_terms = [
+        source_ctx.name,
+        target_ctx.name,
+        source_ctx.domain or "",
+        target_ctx.domain or "",
+    ]
+    query_str = " ".join(t for t in search_terms if t)
+
+    chunks: list[TextChunk] = []
+    if collection is not None and query_str.strip():
+        try:
+            chunks = query_semantic_chunks(
+                collection=collection,
+                query_text=query_str,
+                account_ids=[source_id, target_id],
+                top_k=6,
+            )
+        except Exception as exc:
+            logger.warning(
+                "Semantic vector retrieval failed for pair %s; proceeding with SQL context only: %s",
+                pair_id,
+                exc,
+            )
+
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+
+    return HybridContextPayload(
+        candidate_pair_id=pair_id,
+        source_account=source_ctx,
+        target_account=target_ctx,
+        retrieved_chunks=tuple(chunks),
+        retrieval_latency_ms=latency_ms,
+    )
