@@ -1,6 +1,6 @@
-# CRM Intelligence Layer v1.0
+# RySD CRM Intelligence Layer v1.0
 
-Three-hop deterministic/AI hybrid architecture for enterprise CRM duplicate account adjudication across fragmented customer data estates.
+Deterministic / AI Hybrid Entity Resolution Engine for enterprise CRM duplicate account adjudication across fragmented customer data estates.
 
 ## Topology
 
@@ -8,8 +8,15 @@ Three-hop deterministic/AI hybrid architecture for enterprise CRM duplicate acco
 - **Hop 2:** Hybrid RAG + Local LLM Adjudication (Chroma + Ollama / Llama 3.2)
 - **Hop 3:** Deterministic Validation & Governed Write (JSON Schema, Factuality Probe, Policy Gate)
 
+## Prerequisites
+
+- Python 3.12+ (activated `.venv`)
+- DuckDB >= 0.9.0
+- Ollama daemon running locally with `llama3.2:3b` and `nomic-embed-text`
+
 ## Environment Setup
 
-    python3.12 -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements.txt
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt

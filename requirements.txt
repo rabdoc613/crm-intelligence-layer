@@ -4,12 +4,14 @@ duckdb>=0.9.0
 # Vector Database & Retrieval
 chromadb>=0.4.0
 
-# Local LLM Orchestration
+# Local LLM Orchestration & Client
 ollama>=0.1.0
+requests>=2.31.0
 
 # Validation & Data Envelopes
 jsonschema>=4.0.0
 pydantic>=2.0.0
+pydantic-settings>=2.0.0
 
 # Deterministic String Matching & Distance Metrics
 jellyfish>=1.0.0
