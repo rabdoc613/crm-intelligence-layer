@@ -17,7 +17,7 @@ from src.crm_intelligence.errors import DatabaseError
 from src.crm_intelligence.schemas import CandidatePair, NormalizedAccount
 from src.crm_intelligence.scoring import calculate_string_similarities, compute_composite_score
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __canonical__ = True
 
 
@@ -45,18 +45,17 @@ def generate_candidate_pairs(
         if CANDIDATE_SQL_PATH.exists():
             db_conn.execute(CANDIDATE_SQL_PATH.read_text(encoding="utf-8"))
 
-        # 1. Project accounts from database
+        # 1. Project accounts from canonical DuckDB accounts table (matching sql/schema.sql)
         query = """
             SELECT 
                 account_id,
-                account_name,
+                name,
                 domain,
                 phone,
-                billing_address_1,
-                billing_postal_code,
-                source
+                billing_address,
+                source_system
             FROM accounts
-            WHERE account_status = 'active' OR account_status IS NULL
+            WHERE is_active = TRUE OR is_active IS NULL
         """
         rows = db_conn.execute(query).fetchall()
         if not rows:
@@ -68,15 +67,14 @@ def generate_candidate_pairs(
             raw_name = str(r[1]) if r[1] is not None else ""
             raw_domain = str(r[2]) if r[2] is not None else None
             raw_phone = str(r[3]) if r[3] is not None else None
-            addr_line = str(r[4]) if r[4] is not None else ""
-            postal = str(r[5]) if r[5] is not None else ""
-            source_sys = str(r[6]) if r[6] is not None else "unknown"
+            raw_addr = str(r[4]) if r[4] is not None else ""
+            source_sys = str(r[5]) if r[5] is not None else "unknown"
 
             norm_name = normalize_company_name(raw_name)
             c_domain = normalize_domain(raw_domain)
             p_digits = extract_phone_digits(raw_phone)
             ph_key = generate_phonetic_key(norm_name)
-            addr_tokens = f"{addr_line.strip().lower()} {postal.strip().lower()}".strip()
+            addr_tokens = raw_addr.strip().lower()
 
             accounts.append(
                 NormalizedAccount(

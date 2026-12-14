@@ -7,11 +7,11 @@ import urllib.parse
 import jellyfish
 from src.crm_intelligence.schemas import NormalizedAccount
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __canonical__ = True
 
 _LEGAL_SUFFIXES_PATTERN: re.Pattern[str] = re.compile(
-    r"\b(inc|incorporated|llc|corp|corporation|ltd|limited|gmbh|co|company|sa|s\.p\.a\.|pty\s*ltd)\b",
+    r"\b(inc|incorporated|llc|corp|corporation|ltd|limited|gmbh|co|company|sa|pty\s*ltd)\b|\bs\.p\.a\.?",
     re.IGNORECASE,
 )
 _NON_ALPHANUMERIC_PATTERN: re.Pattern[str] = re.compile(r"[^\w\s]", re.UNICODE)
