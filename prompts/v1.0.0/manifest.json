@@ -1,0 +1,11 @@
+{
+  "prompt_id": "duplicate_adjudication",
+  "version": "1.0.0",
+  "created_date": "2026-12-14",
+  "author": "Python Strategist | bot.RySD",
+  "target_model": "llama3.2:3b",
+  "temperature": 0.1,
+  "top_p": 0.9,
+  "seed": 42,
+  "format": "json"
+}

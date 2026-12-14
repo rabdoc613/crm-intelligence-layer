@@ -1,6 +1,6 @@
-"""CRM Intelligence Layer — Core Package.
+"""CRM Intelligence Layer — Core Package Re-exports.
 
-Phase H2: Vector Embedding, Hybrid Context Assembly & Local LLM Adjudication.
+Phase H0, H1, and H2 unified package exports.
 """
 
 from __future__ import annotations
@@ -18,7 +18,10 @@ from src.crm_intelligence.errors import (
 from src.crm_intelligence.schemas import (
     DECISION_JSON_SCHEMA,
     AdjudicationDecision,
+    CandidatePair,
+    CandidateScoreBreakdown,
     HybridContextPayload,
+    NormalizedAccount,
     OllamaModelInfo,
     OllamaTagsResponse,
     PreflightReport,
@@ -45,7 +48,7 @@ from src.crm_intelligence.adjudication_pipeline import (
     execute_adjudication_pipeline,
 )
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __canonical__ = True
 
 __all__ = [
@@ -63,6 +66,9 @@ __all__ = [
     "OllamaModelInfo",
     "OllamaTagsResponse",
     "PreflightReport",
+    "NormalizedAccount",
+    "CandidateScoreBreakdown",
+    "CandidatePair",
     "TextChunk",
     "StructuredAccountContext",
     "HybridContextPayload",

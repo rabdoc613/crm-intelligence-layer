@@ -1,41 +1,187 @@
-"""Custom Exception Taxonomy for CRM Intelligence Layer.
+"""Immutable Data Envelopes and Schemas for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Phase H2
+CRM Intelligence Layer — Consolidated Phase H0, H1 & H2 Schemas.
 """
 
 from __future__ import annotations
 
-__version__ = "1.2.0"
+from dataclasses import dataclass, field
+from typing import Final, Sequence
+from pydantic import BaseModel, ConfigDict, Field
+
+__version__ = "1.4.0"
 __canonical__ = True
 
+# ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
+DECISION_JSON_SCHEMA: Final[dict] = {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+        "decision": {
+            "type": "string",
+            "enum": ["MERGE", "DISTINCT", "NEEDS_HUMAN"],
+        },
+        "confidence": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+        },
+        "rationale": {
+            "type": "string",
+            "maxLength": 500,
+        },
+        "referenced_entities": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "dominant_signal": {
+            "type": "string",
+            "enum": [
+                "domain",
+                "name",
+                "address",
+                "ein",
+                "ticket_overlap",
+                "billing_entity",
+                "context_chunks",
+            ],
+        },
+    },
+    "required": [
+        "decision",
+        "confidence",
+        "rationale",
+        "referenced_entities",
+        "dominant_signal",
+    ],
+    "additionalProperties": False,
+}
 
-class CrmIntelligenceError(Exception):
-    """Base exception for all CRM Intelligence Layer errors."""
+
+# ── Phase H0 Base Schemas & Preflight Probe ──────────────────────────────────
+class OllamaModelInfo(BaseModel):
+    """Pydantic model representing an individual installed model."""
+
+    model_config = ConfigDict(frozen=True)
+    name: str = Field(..., min_length=1)
 
 
-class ConfigurationError(CrmIntelligenceError):
-    """Raised when environment settings or configuration paths fail validation."""
+class OllamaTagsResponse(BaseModel):
+    """Pydantic envelope for /api/tags endpoint response."""
+
+    model_config = ConfigDict(frozen=True)
+    models: list[OllamaModelInfo] = Field(default_factory=list)
 
 
-class DatabaseError(CrmIntelligenceError):
-    """Raised when relational database operations fail."""
+@dataclass(frozen=True)
+class PreflightReport:
+    """Immutable status summary emitted by preflight probe."""
+
+    server_running: bool
+    generation_model_available: bool
+    embedding_model_available: bool
+    missing_models: tuple[str, ...]
+    discovered_models: tuple[str, ...]
+    status_message: str
 
 
-class ServiceUnavailableError(CrmIntelligenceError):
-    """Raised when external daemons (e.g. Ollama localhost) are unreachable."""
+# ── Phase H1 Blocking & Deterministic Scoring Schemas ────────────────────────
+@dataclass(frozen=True)
+class NormalizedAccount:
+    """Immutable normalized account representation for Hop 1 blocking."""
+
+    account_id: str
+    original_name: str
+    normalized_name: str
+    cleaned_domain: str | None
+    phone_digits: str | None
+    ein_cleaned: str | None
+    raw_address: str | None
+    primary_metaphone: str | None
+    secondary_metaphone: str | None
+    first_token_metaphone: str | None
+    first_token_normalized: str | None
 
 
-class MalformedResponseError(CrmIntelligenceError):
-    """Raised when an external API response fails parsing or schema contracts."""
+@dataclass(frozen=True)
+class CandidateScoreBreakdown:
+    """Immutable component-level score audit envelope."""
+
+    domain_exact: bool
+    domain_score: float
+    name_jaro_winkler: float
+    name_levenshtein: float
+    composite_score: float
 
 
-class InvalidInputError(CrmIntelligenceError):
-    """Raised when function arguments violate input preconditions or type bounds."""
+@dataclass(frozen=True)
+class CandidatePair:
+    """Immutable candidate duplicate record pair emitted by Hop 1."""
+
+    pair_id: str
+    source_account_id: str
+    target_account_id: str
+    rule_id: str
+    composite_score: float
+    score_breakdown: CandidateScoreBreakdown
 
 
-class VectorStoreError(CrmIntelligenceError):
-    """Raised when ChromaDB initialization, embedding generation, or querying fails."""
+# ── Phase H2 Vector Store & Hybrid Context Schemas (IFC-001) ─────────────────
+@dataclass(frozen=True)
+class TextChunk:
+    """Immutable data envelope representing an extracted, embedded text chunk."""
+
+    chunk_id: str
+    source_type: str  # 'ticket_body' | 'account_notes'
+    source_id: str  # ticket_id or account_id
+    account_id: str  # Foreign key to accounts
+    chunk_index: int
+    text_content: str
 
 
-class AdjudicationError(CrmIntelligenceError):
-    """Raised when LLM inference, schema validation, or decision persistence fails."""
+@dataclass(frozen=True)
+class StructuredAccountContext:
+    """Immutable envelope of relational account facts assembled for adjudication."""
+
+    account_id: str
+    name: str
+    domain: str | None
+    phone: str | None
+    billing_address: str | None
+    industry: str | None
+    source_system: str
+    ticket_count: int
+    contact_email_domains: tuple[str, ...] = field(default_factory=tuple)
+    active_mrr_usd: float = 0.0
+
+
+@dataclass(frozen=True)
+class HybridContextPayload:
+    """Immutable composite container holding SQL facts and semantic chunks."""
+
+    candidate_pair_id: str
+    source_account: StructuredAccountContext
+    target_account: StructuredAccountContext
+    retrieved_chunks: tuple[TextChunk, ...] = field(default_factory=tuple)
+    retrieval_latency_ms: int = 0
+
+
+@dataclass(frozen=True)
+class AdjudicationDecision:
+    """Immutable record of LLM entity adjudication outcome."""
+
+    decision_id: str
+    candidate_pair_id: str
+    source_account_id: str
+    target_account_id: str
+    decision: str  # 'MERGE' | 'DISTINCT' | 'NEEDS_HUMAN'
+    confidence: float  # Bounded [0.0, 1.0]
+    rationale: str
+    referenced_entities: tuple[str, ...]
+    dominant_signal: str
+    model_version: str
+    prompt_version: str
+    retrieval_latency_ms: int
+    inference_latency_ms: int
+    input_tokens: int
+    output_tokens: int
