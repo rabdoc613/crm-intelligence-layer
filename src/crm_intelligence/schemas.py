@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Final, Sequence
 from pydantic import BaseModel, ConfigDict, Field
 
-__version__ = "1.5.0"
+__version__ = "1.5.1"
 __canonical__ = True
 
 # ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
@@ -96,7 +96,7 @@ class NormalizedAccount:
     clean_domain: str | None = None
     phonetic_key: str | None = None
     phone_digits: str | None = None
-    address_tokens: tuple[str, ...] = field(default_factory=tuple)
+    address_tokens: str | None = None
     source_system: str | None = None
     ein_cleaned: str | None = None
     raw_address: str | None = None

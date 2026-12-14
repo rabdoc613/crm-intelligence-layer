@@ -16,7 +16,7 @@ from config import (
 )
 from src.crm_intelligence.adjudicator import adjudicate_candidate_pair
 from src.crm_intelligence.context_assembler import assemble_hybrid_context
-from src.crm_intelligence.db import get_connection
+from src.crm_intelligence.db import get_db_connection
 from src.crm_intelligence.errors import DatabaseError
 from src.crm_intelligence.schemas import AdjudicationDecision
 from src.crm_intelligence.vector_store import (
@@ -36,7 +36,7 @@ def execute_adjudication_pipeline(
     max_composite_score: float = 0.95,
 ) -> list[AdjudicationDecision]:
     """Execute Hop 2 adjudication over ambiguous candidate pairs in DuckDB."""
-    conn = duckdb_conn or get_connection(DUCKDB_PATH)
+    conn = duckdb_conn or get_db_connection(DUCKDB_PATH)
 
     # 1. Initialize schema
     if ADJUDICATION_SQL_PATH.exists():

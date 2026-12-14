@@ -1,11 +1,11 @@
 """Custom Exception Taxonomy for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Phase H2
+CRM Intelligence Layer — Phase H0, H1 & H2.
 """
 
 from __future__ import annotations
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 __canonical__ = True
 
 
@@ -19,6 +19,10 @@ class ConfigurationError(CrmIntelligenceError):
 
 class DatabaseError(CrmIntelligenceError):
     """Raised when relational database operations fail."""
+
+
+class IngestionError(DatabaseError):
+    """Raised when synthetic dataset ingestion into DuckDB fails."""
 
 
 class ServiceUnavailableError(CrmIntelligenceError):

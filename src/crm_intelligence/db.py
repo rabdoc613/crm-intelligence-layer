@@ -33,3 +33,6 @@ def init_schema(conn: duckdb.DuckDBPyConnection, schema_path: pathlib.Path | Non
         conn.execute(schema_sql)
     except Exception as exc:
         raise DatabaseError(f"Failed to initialize schema from {path}: {exc}") from exc
+
+
+get_connection = get_db_connection
