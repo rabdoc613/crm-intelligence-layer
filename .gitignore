@@ -1,33 +1,83 @@
-# Python runtime artifacts
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
+
+# C extensions
 *.so
 
-# Virtual environments
-venv/
-env/
-.venv/
-.env/
-ENV/
-
 # Distribution / packaging
-dist/
+.Python
 build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
 *.egg-info/
+.installed.cfg
 *.egg
+MANIFEST
 
-# Environment variables and secrets
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Environments & Secrets
 .env
 .env.*
 *.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
 secrets.py
 credentials.py
 config_local.py
 
-# Data files (runtime outputs and temporary caches — NOT source fixtures)
-# NOTE: *.csv and *.json are NOT globally ignored — test fixtures in tests/fixtures/ are tracked.
+# ── EXCEPTION: environment template is always Git-tracked ──
+!.env.example
+
+# Unit test & coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Database files & generated datasets
+*.duckdb
+*.duckdb.wal
+chroma_db/
+.chroma/
 *.xlsx
+data/synthetic/*.csv
+data/synthetic/*.parquet
+data/synthetic/*.duckdb
 data/*
 !data/.gitkeep
 output/*
@@ -41,37 +91,26 @@ audit/*
 hitl/*
 !hitl/.gitkeep
 
-# Database & Vector DB Artifacts
-*.duckdb
-*.duckdb.wal
-chroma_db/
-.chroma/
 # Logs & Telemetry
 *.log
 logs/
 logs/telemetry.jsonl
 
-# IDE artifacts
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS artifacts
-.DS_Store
-Thumbs.db
-
-# Jupyter
-.ipynb_checkpoints/
-
-# Testing & Coverage artifacts
-.pytest_cache/
-.coverage
-htmlcov/
-
-# ── EXCEPTION: Test fixtures are always Git-tracked (FP-012 / R-002) ──────────
+# ── EXCEPTION: Test fixtures must always be tracked (FP-012 / R-002) ──────────
 !tests/fixtures/
 !tests/fixtures/**
+!tests/fixtures/*.json
 
-# ── EXCEPTION: environment template is always Git-tracked ──
-!.env.example
+# Operating System & IDE Artifacts
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
