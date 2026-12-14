@@ -1,0 +1,82 @@
+[
+  {
+    "fixture_id": "F-BLK-001",
+    "stage": "hop1_blocking_normalization",
+    "synthetic": true,
+    "input": {
+      "raw_name": "Acme Corporation, Inc.",
+      "raw_domain": "https://www.acme.co.uk/about",
+      "raw_phone": "+1 (555) 019-2834"
+    },
+    "expected_output": {
+      "normalized_name": "acme",
+      "clean_domain": "acme.co.uk",
+      "phone_digits": "0192834",
+      "phonetic_key": "AKM"
+    }
+  },
+  {
+    "fixture_id": "F-BLK-002",
+    "stage": "hop1_blocking_normalization",
+    "synthetic": true,
+    "input": {
+      "raw_name": "Globex Technologies LLC",
+      "raw_domain": "http://globex.io",
+      "raw_phone": "555-827-1920"
+    },
+    "expected_output": {
+      "normalized_name": "globex technologies",
+      "clean_domain": "globex.io",
+      "phone_digits": "8271920",
+      "phonetic_key": "KLBK"
+    }
+  },
+  {
+    "fixture_id": "F-BLK-003",
+    "stage": "hop1_blocking_normalization",
+    "synthetic": true,
+    "input": {
+      "raw_name": "Soylent Green Co.",
+      "raw_domain": "soylent.com",
+      "raw_phone": "+44 20 7946 0912"
+    },
+    "expected_output": {
+      "normalized_name": "soylent green",
+      "clean_domain": "soylent.com",
+      "phone_digits": "9460912",
+      "phonetic_key": "SLNT"
+    }
+  },
+  {
+    "fixture_id": "F-BLK-004",
+    "stage": "hop1_blocking_normalization",
+    "synthetic": true,
+    "input": {
+      "raw_name": "Initech Corp.",
+      "raw_domain": "www.initech-us.com/portal",
+      "raw_phone": "123-4567"
+    },
+    "expected_output": {
+      "normalized_name": "initech",
+      "clean_domain": "initech-us.com",
+      "phone_digits": "1234567",
+      "phonetic_key": "INTK"
+    }
+  },
+  {
+    "fixture_id": "F-BLK-005",
+    "stage": "hop1_blocking_normalization",
+    "synthetic": true,
+    "input": {
+      "raw_name": "Umbrella Pharmaceuticals S.p.A.",
+      "raw_domain": "umbrella.eu/research",
+      "raw_phone": "+39 02 1234567"
+    },
+    "expected_output": {
+      "normalized_name": "umbrella pharmaceuticals",
+      "clean_domain": "umbrella.eu",
+      "phone_digits": "1234567",
+      "phonetic_key": "AMBR"
+    }
+  }
+]
