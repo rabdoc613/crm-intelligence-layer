@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import pathlib
+
 import duckdb
 import pytest
+from src.crm_intelligence import audit_logger
 from src.crm_intelligence.governance_pipeline import execute_governance_pipeline
 from src.crm_intelligence import (
     verify_entity_provenance,
@@ -115,7 +118,15 @@ def test_db() -> duckdb.DuckDBPyConnection:
     return conn
 
 
-def test_governance_pipeline_atomic_soft_merge(test_db: duckdb.DuckDBPyConnection) -> None:
+def test_governance_pipeline_atomic_soft_merge(
+    test_db: duckdb.DuckDBPyConnection,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audit_file = tmp_path / "audit.jsonl"
+    hitl_file = tmp_path / "pending_queue.jsonl"
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
     entries = execute_governance_pipeline(test_db)
     assert len(entries) == 1
     assert entries[0].final_disposition == "COMMITTED"
@@ -128,6 +139,8 @@ def test_governance_pipeline_atomic_soft_merge(test_db: duckdb.DuckDBPyConnectio
     assert res is not None
     assert res[0] == "merged"
     assert res[1] == "ACC-001"
+    assert audit_file.exists()
+    assert not hitl_file.exists()
 
 
 def test_reexport_resolution_hop3() -> None:
