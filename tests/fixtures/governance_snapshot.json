@@ -1,0 +1,147 @@
+[
+  {
+    "fixture_id": "hop3_governance_001",
+    "stage": "hop3_deterministic_governance",
+    "spec_version": "SPEC-20261215-H3",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-15",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-001",
+      "decision": "MERGE",
+      "confidence": 0.92,
+      "referenced_entities": ["ACC-001", "ACC-002"],
+      "source_mrr_usd": 1200.0,
+      "target_mrr_usd": 0.0,
+      "source_ticket_count": 5,
+      "target_ticket_count": 2,
+      "source_country": "US",
+      "target_country": "US"
+    },
+    "expected_output": {
+      "final_disposition": "COMMITTED",
+      "action_type": "MERGE",
+      "hitl_queue_reason": null,
+      "schema_passed": true,
+      "factuality_passed": true,
+      "policy_passed": true,
+      "reversibility_passed": true
+    }
+  },
+  {
+    "fixture_id": "hop3_governance_002",
+    "stage": "hop3_deterministic_governance",
+    "spec_version": "SPEC-20261215-H3",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-15",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-002",
+      "decision": "MERGE",
+      "confidence": 0.95,
+      "referenced_entities": ["ACC-003", "ACC-004"],
+      "source_mrr_usd": 25000.0,
+      "target_mrr_usd": 1000.0,
+      "source_ticket_count": 12,
+      "target_ticket_count": 4,
+      "source_country": "US",
+      "target_country": "US"
+    },
+    "expected_output": {
+      "final_disposition": "HITL_QUEUED",
+      "action_type": "NO_OP",
+      "hitl_queue_reason": "POLICY_HIGH_ARR",
+      "schema_passed": true,
+      "factuality_passed": true,
+      "policy_passed": false,
+      "reversibility_passed": true
+    }
+  },
+  {
+    "fixture_id": "hop3_governance_003",
+    "stage": "hop3_deterministic_governance",
+    "spec_version": "SPEC-20261215-H3",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-15",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-003",
+      "decision": "MERGE",
+      "confidence": 0.88,
+      "referenced_entities": ["ACC-005", "ACC-006"],
+      "source_mrr_usd": 500.0,
+      "target_mrr_usd": 200.0,
+      "source_ticket_count": 8,
+      "target_ticket_count": 3,
+      "source_country": "US",
+      "target_country": "UK"
+    },
+    "expected_output": {
+      "final_disposition": "HITL_QUEUED",
+      "action_type": "NO_OP",
+      "hitl_queue_reason": "POLICY_CROSS_REGION",
+      "schema_passed": true,
+      "factuality_passed": true,
+      "policy_passed": false,
+      "reversibility_passed": true
+    }
+  },
+  {
+    "fixture_id": "hop3_governance_004",
+    "stage": "hop3_deterministic_governance",
+    "spec_version": "SPEC-20261215-H3",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-15",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-004",
+      "decision": "MERGE",
+      "confidence": 0.94,
+      "referenced_entities": ["ACC-007", "ACC-008", "ACC-999_HALLUCINATED"],
+      "source_mrr_usd": 800.0,
+      "target_mrr_usd": 100.0,
+      "source_ticket_count": 10,
+      "target_ticket_count": 5,
+      "source_country": "US",
+      "target_country": "US"
+    },
+    "expected_output": {
+      "final_disposition": "REJECTED_VALIDATION",
+      "action_type": "NO_OP",
+      "hitl_queue_reason": "FACTUALITY_FAIL",
+      "schema_passed": true,
+      "factuality_passed": false,
+      "policy_passed": true,
+      "reversibility_passed": true
+    }
+  },
+  {
+    "fixture_id": "hop3_governance_005",
+    "stage": "hop3_deterministic_governance",
+    "spec_version": "SPEC-20261215-H3",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-15",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-005",
+      "decision": "MERGE",
+      "confidence": 0.91,
+      "referenced_entities": ["ACC-009", "ACC-010"],
+      "source_mrr_usd": 1000.0,
+      "target_mrr_usd": 500.0,
+      "source_ticket_count": 145,
+      "target_ticket_count": 10,
+      "source_country": "US",
+      "target_country": "US"
+    },
+    "expected_output": {
+      "final_disposition": "HITL_QUEUED",
+      "action_type": "NO_OP",
+      "hitl_queue_reason": "IRREVERSIBLE_ACTION",
+      "schema_passed": true,
+      "factuality_passed": true,
+      "policy_passed": true,
+      "reversibility_passed": false
+    }
+  }
+]
