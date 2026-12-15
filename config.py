@@ -1,6 +1,6 @@
 """Centralized Configuration Module with Pydantic v2 Validation.
 
-CRM Intelligence Layer — Phase H2 (Vector Embedding, Hybrid Context Assembly & Local LLM Adjudication)
+CRM Intelligence Layer — Phase H3 (Deterministic Validation, Factuality Probing & Governed Write)
 """
 
 from __future__ import annotations
@@ -11,8 +11,12 @@ from typing import Final, Mapping
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
-__version__ = "1.4.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.5.0"
+__last_modified__: str = "2026-12-15"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261215-H3"
+# ─────────────────────────────────────────────────────────────
 
 PROJECT_ROOT: Final[pathlib.Path] = pathlib.Path(__file__).resolve().parent
 
@@ -78,6 +82,32 @@ class Settings(BaseModel):
         description="Random seed for deterministic LLM reproducibility",
     )
 
+    # Hop 3 Deterministic Governance Policy Parameters
+    POLICY_HIGH_ARR_THRESHOLD_USD: float = Field(
+        default=250000.0,
+        ge=0.0,
+        description="Active ARR ceiling above which decisions automatically route to HITL queue",
+    )
+    POLICY_CONFIDENCE_FLOOR: float = Field(
+        default=0.70,
+        ge=0.0,
+        le=1.0,
+        description="Minimum LLM confidence required for automated write without HITL review",
+    )
+    REVERSIBILITY_MAX_TICKETS: int = Field(
+        default=100,
+        ge=0,
+        description="Maximum support ticket count allowed for single-step automated merge",
+    )
+    AUDIT_DIR: pathlib.Path = Field(
+        default=PROJECT_ROOT / "audit",
+        description="Directory path for append-only audit logs",
+    )
+    HITL_DIR: pathlib.Path = Field(
+        default=PROJECT_ROOT / "hitl",
+        description="Directory path for pending human review queue JSONL files",
+    )
+
 
 def load_settings(env_override: Mapping[str, str] | None = None) -> Settings:
     """Load and validate settings from environment or explicit dictionary."""
@@ -123,6 +153,15 @@ ADJUDICATION_TOP_P: Final[float] = _SETTINGS.ADJUDICATION_TOP_P
 ADJUDICATION_MAX_TOKENS: Final[int] = _SETTINGS.ADJUDICATION_MAX_TOKENS
 ADJUDICATION_SEED: Final[int] = _SETTINGS.ADJUDICATION_SEED
 
+# Hop 3 Deterministic Governance Thresholds & Directories
+POLICY_HIGH_ARR_THRESHOLD_USD: Final[float] = _SETTINGS.POLICY_HIGH_ARR_THRESHOLD_USD
+POLICY_CONFIDENCE_FLOOR: Final[float] = _SETTINGS.POLICY_CONFIDENCE_FLOOR
+REVERSIBILITY_MAX_TICKETS: Final[int] = _SETTINGS.REVERSIBILITY_MAX_TICKETS
+AUDIT_DIR: Final[pathlib.Path] = _SETTINGS.AUDIT_DIR
+HITL_DIR: Final[pathlib.Path] = _SETTINGS.HITL_DIR
+AUDIT_LOG_PATH: Final[pathlib.Path] = AUDIT_DIR / "crm_intelligence_audit.jsonl"
+HITL_QUEUE_PATH: Final[pathlib.Path] = HITL_DIR / "pending_queue.jsonl"
+
 # Directory & Schema Paths
 DATA_DIR: Final[pathlib.Path] = PROJECT_ROOT / "data"
 SYNTHETIC_DIR: Final[pathlib.Path] = DATA_DIR / "synthetic"
@@ -131,4 +170,5 @@ PROMPT_DIR: Final[pathlib.Path] = PROJECT_ROOT / "prompts"
 SCHEMA_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "schema.sql"
 CANDIDATE_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "candidate_schema.sql"
 ADJUDICATION_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "adjudication_schema.sql"
+GOVERNANCE_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "governance_schema.sql"
 DUCKDB_PATH: Final[pathlib.Path] = SYNTHETIC_DIR / "crm_records.duckdb"

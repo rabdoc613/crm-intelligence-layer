@@ -1,6 +1,6 @@
 """Immutable Data Envelopes and Schemas for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Reconciled Phase H0, H1 & H2 Schemas.
+CRM Intelligence Layer — Reconciled Phase H0, H1, H2 & H3 Schemas.
 """
 
 from __future__ import annotations
@@ -9,8 +9,12 @@ from dataclasses import dataclass, field
 from typing import Final, Sequence
 from pydantic import BaseModel, ConfigDict, Field
 
-__version__ = "1.5.1"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.6.0"
+__last_modified__: str = "2026-12-15"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261215-H3"
+# ─────────────────────────────────────────────────────────────
 
 # ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
 DECISION_JSON_SCHEMA: Final[dict] = {
@@ -171,6 +175,7 @@ class StructuredAccountContext:
     ticket_count: int
     contact_email_domains: tuple[str, ...] = field(default_factory=tuple)
     active_mrr_usd: float = 0.0
+    billing_country: str | None = None
 
 
 @dataclass(frozen=True)
@@ -203,3 +208,56 @@ class AdjudicationDecision:
     inference_latency_ms: int
     input_tokens: int
     output_tokens: int
+
+
+# ── Phase H3 Governance & Audit Schemas (IFC-001) ────────────────────────────
+@dataclass(frozen=True)
+class ValidationResult:
+    """Immutable outcome envelope from the four-gate governance check."""
+
+    schema_passed: bool
+    factuality_passed: bool
+    policy_passed: bool
+    reversibility_passed: bool
+    final_disposition: str  # 'COMMITTED' | 'HITL_QUEUED' | 'REJECTED_VALIDATION'
+    hitl_queue_reason: str | None = None
+    violation_details: str | None = None
+
+
+@dataclass(frozen=True)
+class AuditLogEntry:
+    """Immutable append-only audit record tracking complete decision provenance."""
+
+    audit_log_id: str
+    timestamp: str  # UTC ISO-8601 string
+    candidate_pair_id: str
+    source_account_id: str
+    target_account_id: str
+    final_disposition: str  # 'COMMITTED' | 'HITL_QUEUED' | 'REJECTED_VALIDATION'
+    action_type: str  # 'MERGE' | 'DISTINCT' | 'NO_OP'
+    decision: str  # 'MERGE' | 'DISTINCT' | 'NEEDS_HUMAN'
+    confidence: float
+    dominant_signal: str
+    hitl_queue_reason: str | None
+    schema_passed: bool
+    factuality_passed: bool
+    policy_passed: bool
+    reversibility_passed: bool
+    model_version: str
+    prompt_version: str
+    execution_latency_ms: int
+
+
+@dataclass(frozen=True)
+class HitlQueueItem:
+    """Immutable human-in-the-loop work ticket."""
+
+    queue_id: str
+    candidate_pair_id: str
+    queued_at: str  # UTC ISO-8601 string
+    queue_reason: str
+    source_account_id: str
+    target_account_id: str
+    recommended_decision: str
+    confidence: float
+    rationale: str

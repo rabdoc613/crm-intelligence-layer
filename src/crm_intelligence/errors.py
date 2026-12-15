@@ -1,14 +1,18 @@
 """Custom Exception Taxonomy for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Phase H0, H1 & H2.
+CRM Intelligence Layer — Phase H0, H1, H2 & H3.
 """
 
 from __future__ import annotations
 
 from typing import ClassVar
 
-__version__ = "1.4.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.5.0"
+__last_modified__: str = "2026-12-15"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261215-H3"
+# ─────────────────────────────────────────────────────────────
 
 
 class CrmIntelligenceError(Exception):
@@ -63,3 +67,21 @@ class AdjudicationError(CrmIntelligenceError):
     """Raised when LLM inference, schema validation, or decision persistence fails."""
 
     exit_code: ClassVar[int] = 2
+
+
+class GovernanceError(CrmIntelligenceError):
+    """Raised when validation gates, transaction commits, or audit logging fail."""
+
+    exit_code: ClassVar[int] = 2
+
+
+class FactualityError(GovernanceError):
+    """Raised when decision output contains hallucinated or foreign entity IDs."""
+
+    exit_code: ClassVar[int] = 1
+
+
+class PolicyViolationError(GovernanceError):
+    """Raised when operational policies reject an automated commit."""
+
+    exit_code: ClassVar[int] = 1
