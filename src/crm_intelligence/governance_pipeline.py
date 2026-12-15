@@ -6,6 +6,7 @@ CRM Intelligence Layer — Phase H3.
 from __future__ import annotations
 
 import datetime
+import json
 import time
 import uuid
 import duckdb
@@ -37,6 +38,37 @@ __last_modified__: str = "2026-12-15"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261215-H3"
 # ─────────────────────────────────────────────────────────────
+
+
+_WRAPPER_CHARS: str = "[](){}'" + '"' + " "
+
+
+def _parse_referenced_entities(raw: object) -> tuple[str, ...]:
+    """Normalize a stored referenced_entities value into a tuple of ID strings.
+
+    Accepts list/tuple, JSON array text, or Python-repr-style text.
+    Fails closed: None, empty, or unparseable input returns () so Gate 3b rejects it.
+    """
+    if raw is None:
+        return ()
+    if isinstance(raw, (list, tuple)):
+        return tuple(str(x).strip() for x in raw if str(x).strip())
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return ()
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list):
+            return tuple(str(x).strip() for x in parsed if str(x).strip())
+        return tuple(
+            token
+            for token in (part.strip(_WRAPPER_CHARS) for part in text.split(","))
+            if token
+        )
+    return ()
 
 
 def _ensure_governance_schema(conn: duckdb.DuckDBPyConnection) -> None:
@@ -143,16 +175,7 @@ def execute_governance_pipeline(
                 prompt_version,
             ) = row
 
-            if isinstance(ref_entities_raw, list):
-                ref_entities = tuple(ref_entities_raw)
-            elif isinstance(ref_entities_raw, tuple):
-                ref_entities = ref_entities_raw
-            elif isinstance(ref_entities_raw, str):
-                ref_entities = tuple(
-                    x.strip() for x in ref_entities_raw.strip("[](){}'\"").split(",") if x.strip()
-                )
-            else:
-                ref_entities = (src_id, tgt_id)
+            ref_entities = _parse_referenced_entities(ref_entities_raw)
 
             # Fetch account relational facts
             src_ctx = fetch_structured_context(conn, src_id)
