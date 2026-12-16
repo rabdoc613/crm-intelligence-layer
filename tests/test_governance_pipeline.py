@@ -163,3 +163,76 @@ def test_reexport_resolution_hop3() -> None:
     for sym in expected_symbols:
         assert hasattr(pkg, sym)
         assert sym in pkg.__all__
+
+class _FaultInjectingConnection:
+    """Delegating proxy that raises on the soft-merge UPDATE.
+
+    DuckDB connection attributes are read-only, so monkeypatch cannot patch them.
+    """
+
+    def __init__(self, real: duckdb.DuckDBPyConnection) -> None:
+        self._real = real
+        self.fault_triggered = False
+
+    def execute(self, query, *args, **kwargs):
+        normalized = " ".join(str(query).split()).upper()
+        if "UPDATE ACCOUNTS" in normalized:
+            self.fault_triggered = True
+            raise duckdb.Error("Injected fault: soft-merge UPDATE failed")
+        return self._real.execute(query, *args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
+def test_governance_pipeline_rollback_on_fault(
+    test_db: duckdb.DuckDBPyConnection,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failed soft-merge UPDATE must leave no merged account and no COMMITTED audit row."""
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", tmp_path / "audit.jsonl")
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", tmp_path / "pending_queue.jsonl")
+
+    faulty = _FaultInjectingConnection(test_db)
+    try:
+        execute_governance_pipeline(faulty)
+    except Exception:
+        pass  # Raising and containing the fault are both acceptable; the invariant below is not.
+
+    assert faulty.fault_triggered, "fault never fired; pipeline UPDATE SQL did not match"
+
+    row = test_db.execute(
+        "SELECT account_status, merged_into_account_id FROM accounts WHERE account_id = 'ACC-002';"
+    ).fetchone()
+    assert row == ("active", None)
+
+    committed = test_db.execute(
+        "SELECT COUNT(*) FROM governance_audit_log WHERE final_disposition = 'COMMITTED';"
+    ).fetchone()[0]
+    assert committed == 0
+
+
+def test_governance_fixture_parity(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify governance pipeline logic parity against IFC-004 snapshot fixtures."""
+    import json
+    from config import PROJECT_ROOT
+
+    fixture_path = PROJECT_ROOT / "tests" / "fixtures" / "governance_snapshot.json"
+    assert fixture_path.exists(), "Missing governance_snapshot.json fixture"
+
+    with open(fixture_path, "r", encoding="utf-8") as fh:
+        fixtures = json.load(fh)
+
+    assert len(fixtures) >= 5, "IFC-004 requires >= 5 fixture records"
+
+    for fix in fixtures:
+        inp = fix["input"]
+        exp = fix["expected_output"]
+
+        valid_ids = {"ACC-001", "ACC-002", "ACC-003", "ACC-004", "ACC-005", "ACC-006", "ACC-007", "ACC-008", "ACC-009", "ACC-010"}
+        fact_passed, _ = verify_entity_provenance(inp["referenced_entities"], valid_ids)
+        assert fact_passed == exp["factuality_passed"]
