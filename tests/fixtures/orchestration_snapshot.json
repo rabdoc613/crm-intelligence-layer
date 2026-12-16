@@ -1,0 +1,102 @@
+[
+  {
+    "fixture_id": "hop4_orchestration_001",
+    "stage": "hop4_orchestration",
+    "spec_version": "SPEC-20261216-H4",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-16",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-AUTO-001",
+      "composite_score": 0.98,
+      "source_account_id": "ACC-001",
+      "target_account_id": "ACC-002"
+    },
+    "expected_output": {
+      "confidence_band": "AUTO_PASS",
+      "hop2_bypassed": true,
+      "governance_action": "MERGE",
+      "final_disposition": "COMMITTED"
+    }
+  },
+  {
+    "fixture_id": "hop4_orchestration_002",
+    "stage": "hop4_orchestration",
+    "spec_version": "SPEC-20261216-H4",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-16",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-AUTO-002",
+      "composite_score": 0.25,
+      "source_account_id": "ACC-003",
+      "target_account_id": "ACC-004"
+    },
+    "expected_output": {
+      "confidence_band": "AUTO_REJECT",
+      "hop2_bypassed": true,
+      "governance_action": "DISTINCT",
+      "final_disposition": "COMMITTED"
+    }
+  },
+  {
+    "fixture_id": "hop4_orchestration_003",
+    "stage": "hop4_orchestration",
+    "spec_version": "SPEC-20261216-H4",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-16",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-AMBIG-001",
+      "composite_score": 0.75,
+      "source_account_id": "ACC-005",
+      "target_account_id": "ACC-006"
+    },
+    "expected_output": {
+      "confidence_band": "AMBIGUOUS",
+      "hop2_bypassed": false,
+      "governance_action": "MERGE",
+      "final_disposition": "COMMITTED"
+    }
+  },
+  {
+    "fixture_id": "hop4_orchestration_004",
+    "stage": "hop4_orchestration",
+    "spec_version": "SPEC-20261216-H4",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-16",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-AMBIG-002",
+      "composite_score": 0.55,
+      "source_account_id": "ACC-007",
+      "target_account_id": "ACC-008"
+    },
+    "expected_output": {
+      "confidence_band": "AMBIGUOUS",
+      "hop2_bypassed": false,
+      "governance_action": "DISTINCT",
+      "final_disposition": "COMMITTED"
+    }
+  },
+  {
+    "fixture_id": "hop4_orchestration_005",
+    "stage": "hop4_orchestration",
+    "spec_version": "SPEC-20261216-H4",
+    "created_by": "Python Coder | bot.RySD",
+    "created_date": "2026-12-16",
+    "synthetic": true,
+    "input": {
+      "candidate_pair_id": "PAIR-AUTO-003",
+      "composite_score": 0.95,
+      "source_account_id": "ACC-009",
+      "target_account_id": "ACC-010"
+    },
+    "expected_output": {
+      "confidence_band": "AUTO_PASS",
+      "hop2_bypassed": true,
+      "governance_action": "MERGE",
+      "final_disposition": "COMMITTED"
+    }
+  }
+]
