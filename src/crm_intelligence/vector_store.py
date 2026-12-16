@@ -18,7 +18,7 @@ from config import (
     CHROMA_COLLECTION_NAME,
     CHROMA_PERSIST_DIR,
     EMBEDDINGS_ENDPOINT,
-    OLLAMA_EMBEDDING_MODEL,
+    OLLAMA_EMBED_MODEL,
     REQUEST_TIMEOUT_SECONDS,
 )
 from src.crm_intelligence.errors import (
@@ -27,8 +27,12 @@ from src.crm_intelligence.errors import (
 )
 from src.crm_intelligence.schemas import TextChunk
 
-__version__ = "1.1.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.2.0"
+__last_modified__: str = "2026-12-16"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261216-H4-REV1"
+# ─────────────────────────────────────────────────────────────
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
 
@@ -94,7 +98,7 @@ def chunk_text_content(
 def generate_embedding(
     text: str,
     endpoint: str = EMBEDDINGS_ENDPOINT,
-    model: str = OLLAMA_EMBEDDING_MODEL,
+    model: str = OLLAMA_EMBED_MODEL,
     timeout: int = REQUEST_TIMEOUT_SECONDS,
 ) -> list[float]:
     """Generate dense vector embedding via local Ollama daemon with retry logic."""

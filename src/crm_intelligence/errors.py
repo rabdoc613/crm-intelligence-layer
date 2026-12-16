@@ -9,7 +9,7 @@ from typing import ClassVar
 from crm_error_core import ConfigurationError, CrmIntelligenceError
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.7.0"
+__version__: str = "1.7.1"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261216-H4-REV1"

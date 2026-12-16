@@ -8,8 +8,12 @@ import duckdb
 from config import DUCKDB_PATH, SCHEMA_SQL_PATH
 from src.crm_intelligence.errors import DatabaseError
 
-__version__ = "1.0.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.1.0"
+__last_modified__: str = "2026-12-16"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261216-H4-REV1"
+# ─────────────────────────────────────────────────────────────
 
 
 def get_db_connection(db_path: pathlib.Path | str | None = None) -> duckdb.DuckDBPyConnection:

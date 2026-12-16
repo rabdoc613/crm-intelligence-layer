@@ -6,8 +6,12 @@ import Levenshtein
 import jellyfish
 from config import EXACT_DOMAIN_BONUS, JARO_WINKLER_WEIGHT, LEVENSHTEIN_WEIGHT
 
-__version__ = "1.0.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.1.0"
+__last_modified__: str = "2026-12-16"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261216-H4-REV1"
+# ─────────────────────────────────────────────────────────────
 
 
 def calculate_string_similarities(str_a: str | None, str_b: str | None) -> tuple[float, float]:

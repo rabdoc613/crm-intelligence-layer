@@ -15,11 +15,11 @@ import requests
 
 from config import (
     ADJUDICATION_MAX_TOKENS,
-    ADJUDICATION_MODEL_NAME,
     ADJUDICATION_SEED,
     ADJUDICATION_TEMPERATURE,
     ADJUDICATION_TOP_P,
     GENERATE_ENDPOINT,
+    OLLAMA_MODEL,
     PROMPT_DIR,
     REQUEST_TIMEOUT_SECONDS,
 )
@@ -34,8 +34,12 @@ from src.crm_intelligence.schemas import (
     HybridContextPayload,
 )
 
-__version__ = "1.0.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.1.0"
+__last_modified__: str = "2026-12-16"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261216-H4-REV1"
+# ─────────────────────────────────────────────────────────────
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
 
@@ -61,7 +65,7 @@ def format_adjudication_prompt(
             f"Invalid prompt template format in {template_file}; missing frontmatter"
         )
 
-    # Simple deterministic template parser for zero external template engine baggage
+    # Deterministic template parser without external template engine baggage
     system_block = parts[1].replace("system: |", "").strip()
     user_template = parts[2].strip()
 
@@ -141,7 +145,7 @@ def validate_adjudication_response(
 def adjudicate_candidate_pair(
     context: HybridContextPayload,
     endpoint: str = GENERATE_ENDPOINT,
-    model: str = ADJUDICATION_MODEL_NAME,
+    model: str = OLLAMA_MODEL,
     timeout: int = REQUEST_TIMEOUT_SECONDS,
 ) -> AdjudicationDecision:
     """Dispatch adjudication prompt to local Ollama daemon, validate, and return decision."""

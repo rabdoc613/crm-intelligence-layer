@@ -29,10 +29,10 @@ from src.crm_intelligence.scoring import (
 )
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.4.4"
+__version__: str = "1.4.5"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261216-H4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ def generate_candidate_pairs(
 
     Args:
         conn: Optional DuckDB connection. If None, connects to config.DUCKDB_PATH.
-        min_score: Lower bound composite score threshold (defaults to config).
+        min_score: Lower bound composite score threshold (defaults to config.BLOCKING_MIN_COMPOSITE_SCORE).
         max_score: Upper bound composite score threshold.
 
     Returns:

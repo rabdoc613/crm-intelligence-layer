@@ -10,10 +10,10 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.7.1"
+__version__: str = "1.8.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261216-H4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 # ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
@@ -129,6 +129,9 @@ class CandidateScoreBreakdown:
     domain_score: float = 0.0
     name_jaro_winkler: float = 0.0
     name_levenshtein: float = 0.0
+    address_token_overlap: float = 0.0
+    ein_match: bool | None = None
+    phone_match: bool = False
     composite_score: float = 0.0
 
 

@@ -28,10 +28,10 @@ from src.crm_intelligence.vector_store import (
 )
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.3.0"
+__version__: str = "1.3.1"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261216-H4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger = logging.getLogger(__name__)

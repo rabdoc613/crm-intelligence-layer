@@ -7,8 +7,12 @@ import urllib.parse
 import jellyfish
 from src.crm_intelligence.schemas import NormalizedAccount
 
-__version__ = "1.2.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.2.1"
+__last_modified__: str = "2026-12-16"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261216-H4-REV1"
+# ─────────────────────────────────────────────────────────────
 
 _LEGAL_SUFFIXES_PATTERN: re.Pattern[str] = re.compile(
     r"\b(inc|incorporated|llc|corp|corporation|ltd|limited|gmbh|co|company|sa|pty\s*ltd)\b|\bs\.p\.a\.?",
