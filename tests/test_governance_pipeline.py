@@ -236,3 +236,58 @@ def test_governance_fixture_parity(
         valid_ids = {"ACC-001", "ACC-002", "ACC-003", "ACC-004", "ACC-005", "ACC-006", "ACC-007", "ACC-008", "ACC-009", "ACC-010"}
         fact_passed, _ = verify_entity_provenance(inp["referenced_entities"], valid_ids)
         assert fact_passed == exp["factuality_passed"]
+
+
+def test_governance_pipeline_hitl_queued_on_policy(
+    test_db: duckdb.DuckDBPyConnection,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A high-ARR decision routes to HITL queue without modifying account status."""
+    audit_file = tmp_path / "audit.jsonl"
+    hitl_file = tmp_path / "pending_queue.jsonl"
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
+
+    # Insert high-MRR subscription so ARR exceeds $250k ceiling
+    test_db.execute("""
+        INSERT INTO subscriptions (subscription_id, account_id, plan_tier, mrr_cents, status)
+        VALUES ('SUB-HIGH', 'ACC-001', 'enterprise', 2500000, 'active');
+    """)
+
+    entries = execute_governance_pipeline(test_db)
+    assert len(entries) == 1
+    assert entries[0].final_disposition == "HITL_QUEUED"
+    assert entries[0].hitl_queue_reason == "POLICY_HIGH_ARR"
+    assert entries[0].action_type == "NO_OP"
+
+    # Verify account was NOT merged
+    row = test_db.execute(
+        "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
+    ).fetchone()
+    assert row[0] == "active"
+    assert hitl_file.exists()
+
+
+def test_governance_pipeline_distinct_decision(
+    test_db: duckdb.DuckDBPyConnection,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A DISTINCT decision commits cleanly with action_type='DISTINCT' and no soft-merge."""
+    audit_file = tmp_path / "audit.jsonl"
+    hitl_file = tmp_path / "pending_queue.jsonl"
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
+
+    test_db.execute("UPDATE adjudication_decisions SET decision = 'DISTINCT', dominant_signal = 'name' WHERE decision_id = 'DEC-001';")
+
+    entries = execute_governance_pipeline(test_db)
+    assert len(entries) == 1
+    assert entries[0].final_disposition == "COMMITTED"
+    assert entries[0].action_type == "DISTINCT"
+
+    row = test_db.execute(
+        "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
+    ).fetchone()
+    assert row[0] == "active"
