@@ -1,6 +1,6 @@
 """Custom Exception Taxonomy for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Phase H0, H1, H2 & H3.
+CRM Intelligence Layer — Phase H0, H1, H2, H3 & H4.
 """
 
 from __future__ import annotations
@@ -8,10 +8,10 @@ from __future__ import annotations
 from typing import ClassVar
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.5.0"
-__last_modified__: str = "2026-12-15"
+__version__: str = "1.6.0"
+__last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261215-H3"
+__spec_version__: str = "SPEC-20261216-H4"
 # ─────────────────────────────────────────────────────────────
 
 
@@ -85,3 +85,15 @@ class PolicyViolationError(GovernanceError):
     """Raised when operational policies reject an automated commit."""
 
     exit_code: ClassVar[int] = 1
+
+
+class OrchestrationError(CrmIntelligenceError):
+    """Raised when end-to-end multi-hop orchestration or cascade routing fails."""
+
+    exit_code: ClassVar[int] = 2
+
+
+class EvaluationError(CrmIntelligenceError):
+    """Raised when golden set evaluation, metric scoring, or report rendering fails."""
+
+    exit_code: ClassVar[int] = 2

@@ -1,6 +1,6 @@
 """Centralized Configuration Module with Pydantic v2 Validation.
 
-CRM Intelligence Layer — Phase H3 (Deterministic Validation, Factuality Probing & Governed Write)
+CRM Intelligence Layer — Phase H4 (End-to-End Orchestration, Confidence Cascade & Benchmark Harness)
 """
 
 from __future__ import annotations
@@ -12,10 +12,10 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.5.0"
-__last_modified__: str = "2026-12-15"
+__version__: str = "1.6.0"
+__last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261215-H3"
+__spec_version__: str = "SPEC-20261216-H4"
 # ─────────────────────────────────────────────────────────────
 
 PROJECT_ROOT: Final[pathlib.Path] = pathlib.Path(__file__).resolve().parent
@@ -108,6 +108,34 @@ class Settings(BaseModel):
         description="Directory path for pending human review queue JSONL files",
     )
 
+    # Hop 4 Confidence Cascade Routing Parameters
+    AUTO_PASS_FLOOR: float = Field(
+        default=0.95,
+        ge=0.0,
+        le=1.0,
+        description="Deterministic score floor for Hop 2 LLM bypass (automatic merge)",
+    )
+    AUTO_REJECT_CEILING: float = Field(
+        default=0.40,
+        ge=0.0,
+        le=1.0,
+        description="Deterministic score ceiling for Hop 2 LLM bypass (automatic distinct)",
+    )
+
+    # Hop 4 Benchmark Evaluation & TCO Pricing Baselines
+    EVAL_DIR: pathlib.Path = Field(
+        default=PROJECT_ROOT / "eval",
+        description="Directory path for golden sets and evaluation reports",
+    )
+    GPT4O_INPUT_COST_PER_M: float = Field(default=2.50, ge=0.0)
+    GPT4O_OUTPUT_COST_PER_M: float = Field(default=10.00, ge=0.0)
+    CLAUDE_SONNET_INPUT_COST_PER_M: float = Field(default=3.00, ge=0.0)
+    CLAUDE_SONNET_OUTPUT_COST_PER_M: float = Field(default=15.00, ge=0.0)
+    CLAUDE_HAIKU_INPUT_COST_PER_M: float = Field(default=0.80, ge=0.0)
+    CLAUDE_HAIKU_OUTPUT_COST_PER_M: float = Field(default=4.00, ge=0.0)
+    LOCAL_POWER_DRAW_WATTS: float = Field(default=45.0, ge=0.0)
+    LOCAL_ELECTRICITY_COST_KWH: float = Field(default=0.15, ge=0.0)
+
 
 def load_settings(env_override: Mapping[str, str] | None = None) -> Settings:
     """Load and validate settings from environment or explicit dictionary."""
@@ -161,6 +189,24 @@ AUDIT_DIR: Final[pathlib.Path] = _SETTINGS.AUDIT_DIR
 HITL_DIR: Final[pathlib.Path] = _SETTINGS.HITL_DIR
 AUDIT_LOG_PATH: Final[pathlib.Path] = AUDIT_DIR / "crm_intelligence_audit.jsonl"
 HITL_QUEUE_PATH: Final[pathlib.Path] = HITL_DIR / "pending_queue.jsonl"
+
+# Hop 4 Confidence Cascade Thresholds & Benchmark Paths
+AUTO_PASS_FLOOR: Final[float] = _SETTINGS.AUTO_PASS_FLOOR
+AUTO_REJECT_CEILING: Final[float] = _SETTINGS.AUTO_REJECT_CEILING
+EVAL_DIR: Final[pathlib.Path] = _SETTINGS.EVAL_DIR
+GOLDEN_SET_PATH: Final[pathlib.Path] = EVAL_DIR / "golden_set_v1.jsonl"
+TCO_REPORT_PATH: Final[pathlib.Path] = EVAL_DIR / "tco_comparison_v1.md"
+RETRIEVAL_REPORT_PATH: Final[pathlib.Path] = EVAL_DIR / "retrieval_comparison_v1.md"
+
+# Cloud Pricing Baselines & Local Electricity Defaults
+GPT4O_INPUT_COST_PER_M: Final[float] = _SETTINGS.GPT4O_INPUT_COST_PER_M
+GPT4O_OUTPUT_COST_PER_M: Final[float] = _SETTINGS.GPT4O_OUTPUT_COST_PER_M
+CLAUDE_SONNET_INPUT_COST_PER_M: Final[float] = _SETTINGS.CLAUDE_SONNET_INPUT_COST_PER_M
+CLAUDE_SONNET_OUTPUT_COST_PER_M: Final[float] = _SETTINGS.CLAUDE_SONNET_OUTPUT_COST_PER_M
+CLAUDE_HAIKU_INPUT_COST_PER_M: Final[float] = _SETTINGS.CLAUDE_HAIKU_INPUT_COST_PER_M
+CLAUDE_HAIKU_OUTPUT_COST_PER_M: Final[float] = _SETTINGS.CLAUDE_HAIKU_OUTPUT_COST_PER_M
+LOCAL_POWER_DRAW_WATTS: Final[float] = _SETTINGS.LOCAL_POWER_DRAW_WATTS
+LOCAL_ELECTRICITY_COST_KWH: Final[float] = _SETTINGS.LOCAL_ELECTRICITY_COST_KWH
 
 # Directory & Schema Paths
 DATA_DIR: Final[pathlib.Path] = PROJECT_ROOT / "data"

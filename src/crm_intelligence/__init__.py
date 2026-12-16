@@ -1,6 +1,6 @@
 """CRM Intelligence Layer — Core Package Re-exports.
 
-Phase H0, H1, H2, and H3 unified package exports.
+Phase H0, H1, H2, H3, and H4 unified package exports.
 """
 
 from __future__ import annotations
@@ -10,11 +10,13 @@ from src.crm_intelligence.errors import (
     ConfigurationError,
     CrmIntelligenceError,
     DatabaseError,
+    EvaluationError,
     FactualityError,
     GovernanceError,
     IngestionError,
     InvalidInputError,
     MalformedResponseError,
+    OrchestrationError,
     PolicyViolationError,
     ServiceUnavailableError,
     VectorStoreError,
@@ -25,11 +27,13 @@ from src.crm_intelligence.schemas import (
     AuditLogEntry,
     CandidatePair,
     CandidateScoreBreakdown,
+    EvalMetricReport,
     HitlQueueItem,
     HybridContextPayload,
     NormalizedAccount,
     OllamaModelInfo,
     OllamaTagsResponse,
+    PipelineRunSummary,
     PreflightReport,
     StructuredAccountContext,
     TextChunk,
@@ -70,12 +74,22 @@ from src.crm_intelligence.audit_logger import (
 from src.crm_intelligence.governance_pipeline import (
     execute_governance_pipeline,
 )
+from src.crm_intelligence.orchestrator import (
+    classify_confidence_band,
+    run_full_pipeline,
+)
+from src.crm_intelligence.evaluator import (
+    compute_evaluation_metrics,
+    generate_retrieval_report,
+    generate_tco_report,
+    load_golden_set,
+)
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.6.0"
-__last_modified__: str = "2026-12-15"
+__version__: str = "1.7.0"
+__last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261215-H3"
+__spec_version__: str = "SPEC-20261216-H4"
 # ─────────────────────────────────────────────────────────────
 
 __all__ = [
@@ -92,6 +106,8 @@ __all__ = [
     "GovernanceError",
     "FactualityError",
     "PolicyViolationError",
+    "OrchestrationError",
+    "EvaluationError",
     # Schemas
     "DECISION_JSON_SCHEMA",
     "OllamaModelInfo",
@@ -107,6 +123,8 @@ __all__ = [
     "ValidationResult",
     "AuditLogEntry",
     "HitlQueueItem",
+    "PipelineRunSummary",
+    "EvalMetricReport",
     # Vector Store
     "chunk_text_content",
     "generate_embedding",
@@ -128,4 +146,11 @@ __all__ = [
     "write_audit_log_entry",
     "enqueue_hitl_ticket",
     "execute_governance_pipeline",
+    # Hop 4 Orchestration & Evaluation
+    "classify_confidence_band",
+    "run_full_pipeline",
+    "load_golden_set",
+    "compute_evaluation_metrics",
+    "generate_tco_report",
+    "generate_retrieval_report",
 ]

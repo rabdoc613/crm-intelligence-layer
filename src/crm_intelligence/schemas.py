@@ -1,19 +1,19 @@
 """Immutable Data Envelopes and Schemas for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Reconciled Phase H0, H1, H2 & H3 Schemas.
+CRM Intelligence Layer — Reconciled Phase H0, H1, H2, H3 & H4 Schemas.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Final, Sequence
+from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.6.0"
-__last_modified__: str = "2026-12-15"
+__version__: str = "1.7.0"
+__last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261215-H3"
+__spec_version__: str = "SPEC-20261216-H4"
 # ─────────────────────────────────────────────────────────────
 
 # ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
@@ -87,6 +87,7 @@ class PreflightReport:
     missing_models: tuple[str, ...]
     discovered_models: tuple[str, ...]
     status_message: str
+    execution_latency_ms: int
 
 
 # ── Phase H1 Blocking & Deterministic Scoring Schemas ────────────────────────
@@ -245,7 +246,6 @@ class AuditLogEntry:
     reversibility_passed: bool
     model_version: str
     prompt_version: str
-    execution_latency_ms: int
 
 
 @dataclass(frozen=True)
@@ -261,3 +261,36 @@ class HitlQueueItem:
     recommended_decision: str
     confidence: float
     rationale: str
+
+
+# ── Phase H4 Orchestration & Evaluation Schemas (IFC-001) ────────────────────
+@dataclass(frozen=True)
+class PipelineRunSummary:
+    """Immutable envelope summarizing an end-to-end orchestration execution."""
+
+    total_candidates_discovered: int
+    auto_pass_bypassed: int
+    auto_reject_bypassed: int
+    ambiguous_adjudicated: int
+    total_committed: int
+    total_hitl_queued: int
+    total_rejected_validation: int
+    total_execution_ms: int
+    audit_entries_written: int
+
+
+@dataclass(frozen=True)
+class EvalMetricReport:
+    """Immutable container holding golden set evaluation and calibration figures."""
+
+    total_pairs_evaluated: int
+    overall_accuracy: float  # [0.0, 1.0]
+    ambiguous_band_accuracy: float  # [0.0, 1.0]
+    auto_pass_precision: float  # [0.0, 1.0]
+    auto_reject_precision: float  # [0.0, 1.0]
+    brier_calibration_score: float  # Lower is better, [0.0, 1.0]
+    mean_inference_latency_ms: float
+    local_tco_per_100k_usd: float
+    gpt4o_tco_per_100k_usd: float
+    claude_sonnet_tco_per_100k_usd: float
+    claude_haiku_tco_per_100k_usd: float
