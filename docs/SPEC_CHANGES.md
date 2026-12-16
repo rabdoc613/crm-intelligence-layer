@@ -1,6 +1,6 @@
-# CRM Intelligence Layer — Specification Change Ledger & Process ID Register
+# CRM Intelligence Layer — Architectural Decision Records & Specification Changes
 
-**Document Version:** 1.0.0  
+**Document Version:** 1.1.0  
 **Last Updated:** 2026-12-16  
 **Governing Standard:** Studio Method Reference V1.2 / Python Coder V2.3  
 
@@ -25,3 +25,11 @@
 - **P2-5:** Codified `@model_validator(mode="after")` on `Settings` for invariant checks (`0.0 <= AUTO_REJECT_CEILING < AUTO_PASS_FLOOR <= 1.0`, blocking threshold consistency, feature weight sum = 1.0).
 - **P2-6:** Applied 4-field Version Metadata Headers across all 9 submodules in `src/crm_intelligence/` and added `tests/unit/test_version_metadata.py`.
 - **P2-7:** Authored `docs/SPEC_CHANGES.md` documenting process governance contracts.
+
+---
+
+## 3. Historical Architectural Decision Records (ADRs)
+
+### Change ID: ADR-H0-001 (Canonical Error Taxonomy)
+- **Module:** `src/crm_intelligence/errors.py`
+- **Rationale:** Establishes predictable exit codes (1=User/Config Error, 2=Fatal System Error) and eliminates broad string-based exception handling.
