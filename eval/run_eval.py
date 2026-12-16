@@ -11,6 +11,11 @@ import pathlib
 import sys
 import time
 
+# Ensure project root is in sys.path for direct CLI invocation outside pytest
+_PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
 import config
 from src.crm_intelligence.errors import CrmIntelligenceError
 from src.crm_intelligence.evaluator import (
@@ -22,7 +27,7 @@ from src.crm_intelligence.evaluator import (
 from src.crm_intelligence.orchestrator import classify_confidence_band
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.2.0"
+__version__: str = "1.2.1"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261216-H4-REV1"
