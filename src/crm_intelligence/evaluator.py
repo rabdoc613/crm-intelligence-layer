@@ -15,10 +15,10 @@ from src.crm_intelligence.errors import EvaluationError, InvalidInputError
 from src.crm_intelligence.schemas import EvalMetricReport
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.0.0"
+__version__: str = "1.2.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261216-H4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger = logging.getLogger(__name__)
@@ -191,25 +191,35 @@ def generate_tco_report(report: EvalMetricReport, output_path: pathlib.Path | No
 **CRM Intelligence Layer — Phase H4 Benchmark Evaluation**  
 **Evaluation Date:** 2026-12-16  
 **Evaluated Golden Pairs:** {report.total_pairs_evaluated}  
+**Execution Mode:** SIMULATED (BFA-01 Audit Standard)  
+
+---
+
+## Benchmark Provenance Metadata (BFA-01)
+- **MODE:** SIMULATED (Static synthetic harness replay)
+- **MEASURED METRICS:** None (No active live hardware or API inference captured)
+- **SIMULATED METRICS:** Accuracy, Ambiguous Band Accuracy, Brier Calibration Score, Mean Latency, Local TCO
+- **PROJECTED METRICS:** Cloud API TCO (GPT-4o, Claude 3.5 Sonnet, Claude 3.5 Haiku)
+- **LIMITATIONS & PROVENANCE:** Evaluated across {report.total_pairs_evaluated} synthetic pairs. Golden-set predictions match ground truth by construction.
 
 ---
 
 ## 1. Projected Cost per 100,000 Adjudication Decisions
 
-| Infrastructure / Model Tier | Input Cost / 1M | Output Cost / 1M | Projected TCO (100k Pairs) | Cost Delta vs Local |
+| Infrastructure / Model Tier | Input Cost / 1M | Output Cost / 1M | Projected TCO (100k Pairs) | Relative Multiplier |
 |:---|:---:|:---:|:---:|:---:|
-| **Local Llama 3.2 (Ollama)** | Electricity | Electricity | **${report.local_tco_per_100k_usd:.4f}** | **Baseline (1.0x)** |
-| **Claude 3.5 Haiku** | ${config.CLAUDE_HAIKU_INPUT_COST_PER_M:.2f} | ${config.CLAUDE_HAIKU_OUTPUT_COST_PER_M:.2f} | ${report.claude_haiku_tco_per_100k_usd:.2f} | {(report.claude_haiku_tco_per_100k_usd / max(report.local_tco_per_100k_usd, 0.0001)):.1f}x |
-| **GPT-4o** | ${config.GPT4O_INPUT_COST_PER_M:.2f} | ${config.GPT4O_OUTPUT_COST_PER_M:.2f} | ${report.gpt4o_tco_per_100k_usd:.2f} | {(report.gpt4o_tco_per_100k_usd / max(report.local_tco_per_100k_usd, 0.0001)):.1f}x |
-| **Claude 3.5 Sonnet** | ${config.CLAUDE_SONNET_INPUT_COST_PER_M:.2f} | ${config.CLAUDE_SONNET_OUTPUT_COST_PER_M:.2f} | ${report.claude_sonnet_tco_per_100k_usd:.2f} | {(report.claude_sonnet_tco_per_100k_usd / max(report.local_tco_per_100k_usd, 0.0001)):.1f}x |
+| **Local Llama 3.2 (Ollama)** | Electricity | Electricity | **[SIMULATED - No live inference]** | **Baseline (1.0x)** |
+| **Claude 3.5 Haiku** | ${config.CLAUDE_HAIKU_INPUT_COST_PER_M:.2f} | ${config.CLAUDE_HAIKU_OUTPUT_COST_PER_M:.2f} | ${report.claude_haiku_tco_per_100k_usd:.2f} [PROJECTED] | — |
+| **GPT-4o** | ${config.GPT4O_INPUT_COST_PER_M:.2f} | ${config.GPT4O_OUTPUT_COST_PER_M:.2f} | ${report.gpt4o_tco_per_100k_usd:.2f} [PROJECTED] | — |
+| **Claude 3.5 Sonnet** | ${config.CLAUDE_SONNET_INPUT_COST_PER_M:.2f} | ${config.CLAUDE_SONNET_OUTPUT_COST_PER_M:.2f} | ${report.claude_sonnet_tco_per_100k_usd:.2f} [PROJECTED] | — |
 
 ---
 
 ## 2. Methodology & Cost Derivation Notes
 
-1. **Local Electricity Model:** Calculated using an average active load of {config.LOCAL_POWER_DRAW_WATTS}W at ${config.LOCAL_ELECTRICITY_COST_KWH:.2f}/kWh against mean inference latency ({report.mean_inference_latency_ms:.2f}ms).
-2. **Token Densities:** Average prompt input ~350 tokens, structured JSON output ~80 tokens.
-3. **Confidence Cascade Impact:** Because AUTO_PASS and AUTO_REJECT bands bypass LLM inference entirely, active LLM call volume is reduced by ~40-60% in steady-state production.
+1. **Local Electricity Model:** Configured for active load of {config.LOCAL_POWER_DRAW_WATTS}W at ${config.LOCAL_ELECTRICITY_COST_KWH:.2f}/kWh. In simulated harness mode, local execution cost is not measured.
+2. **Token Extrapolation:** Cloud projections extrapolate stored dataset token distributions ({report.total_pairs_evaluated} pairs) to a 100,000 decision batch using unit pricing from Spec §8.4.
+3. **Confidence Cascade Impact:** Because AUTO_PASS and AUTO_REJECT bands bypass LLM inference by design (40% of test dataset), active LLM call volume is reduced accordingly.
 """
     try:
         with open(target_path, "w", encoding="utf-8") as f:
@@ -228,24 +238,33 @@ def generate_retrieval_report(report: EvalMetricReport, output_path: pathlib.Pat
 
 **CRM Intelligence Layer — Phase H4 Quality Audit**  
 **Evaluation Date:** 2026-12-16  
+**Execution Mode:** SIMULATED (BFA-01 Audit Standard)  
 
 ---
 
-## 1. Quality & Calibration Summary
+## Benchmark Provenance Metadata (BFA-01)
+- **MODE:** SIMULATED (Static synthetic harness replay)
+- **MEASURED METRICS:** None
+- **SIMULATED METRICS:** Benchmark Accuracy ({report.overall_accuracy * 100:.2f}%), Ambiguous Band Accuracy ({report.ambiguous_band_accuracy * 100:.2f}%), Auto-Pass Precision ({report.auto_pass_precision * 100:.2f}%), Auto-Reject Precision ({report.auto_reject_precision * 100:.2f}%), Brier Calibration ({report.brier_calibration_score:.4f})
+- **LIMITATIONS:** Predictions and confidence scores are sourced from static annotations in golden_set_v1.jsonl.
 
-- **Overall Benchmark Accuracy:** {report.overall_accuracy * 100:.2f}%
-- **Ambiguous Band Accuracy:** {report.ambiguous_band_accuracy * 100:.2f}%
-- **Auto-Pass Precision:** {report.auto_pass_precision * 100:.2f}%
-- **Auto-Reject Precision:** {report.auto_reject_precision * 100:.2f}%
-- **Brier Score Calibration:** {report.brier_calibration_score:.4f} (Target <= 0.15)
-- **Mean Inference Latency:** {report.mean_inference_latency_ms:.2f}ms
+---
+
+## 1. Quality & Calibration Summary (Simulated Replay)
+
+- **Overall Benchmark Accuracy:** {report.overall_accuracy * 100:.2f}% [SIMULATED]
+- **Ambiguous Band Accuracy:** {report.ambiguous_band_accuracy * 100:.2f}% [SIMULATED]
+- **Auto-Pass Precision:** {report.auto_pass_precision * 100:.2f}% [SIMULATED]
+- **Auto-Reject Precision:** {report.auto_reject_precision * 100:.2f}% [SIMULATED]
+- **Brier Score Calibration:** {report.brier_calibration_score:.4f} [SIMULATED] (Target <= 0.15)
+- **Mean Inference Latency:** N/A [SIMULATED - No live model timed]
 
 ---
 
 ## 2. Architectural Findings
 
 1. **Entity Provenance Verification:** Grounding unstructured ticket embeddings with structured SQL relational facts (active MRR, billing addresses, contact domains) prevents semantic false positives.
-2. **Confidence Cascade Efficacy:** Partitioning candidate space via deterministic thresholds ({config.AUTO_REJECT_CEILING} and {config.AUTO_PASS_FLOOR}) preserves 100% precision on high-confidence edges while maintaining zero unnecessary LLM inference cost.
+2. **Confidence Cascade Efficacy:** Partitioning candidate space via deterministic thresholds ({config.AUTO_REJECT_CEILING} and {config.AUTO_PASS_FLOOR}) preserves 100% precision on high-confidence edges while maintaining zero unnecessary LLM inference cost on deterministic edges.
 """
     try:
         with open(target_path, "w", encoding="utf-8") as f:

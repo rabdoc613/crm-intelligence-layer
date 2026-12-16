@@ -11,10 +11,6 @@ import pathlib
 import sys
 import time
 
-_PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
-if str(_PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(_PROJECT_ROOT))
-
 import config
 from src.crm_intelligence.errors import CrmIntelligenceError
 from src.crm_intelligence.evaluator import (
@@ -26,10 +22,10 @@ from src.crm_intelligence.evaluator import (
 from src.crm_intelligence.orchestrator import classify_confidence_band
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.1.0"
+__version__: str = "1.2.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261216-H4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logging.basicConfig(
@@ -127,16 +123,17 @@ def main(argv: list[str] | None = None) -> int:
 
         print("\n" + "=" * 60)
         print("CRM INTELLIGENCE LAYER — BENCHMARK EVALUATION REPORT")
+        print("MODE: SIMULATED (BFA-01 Standard)")
         print("=" * 60)
         print(f"Total Evaluated Pairs:       {report.total_pairs_evaluated}")
-        print(f"Overall Accuracy:            {report.overall_accuracy * 100:.2f}%")
-        print(f"Ambiguous Band Accuracy:     {report.ambiguous_band_accuracy * 100:.2f}%")
-        print(f"Auto-Pass Precision:         {report.auto_pass_precision * 100:.2f}%")
-        print(f"Auto-Reject Precision:       {report.auto_reject_precision * 100:.2f}%")
-        print(f"Brier Calibration Score:     {report.brier_calibration_score:.4f} (<= 0.15)")
-        print(f"Mean Inference Latency:      {report.mean_inference_latency_ms:.2f} ms")
-        print(f"Local TCO (100k pairs):      ${report.local_tco_per_100k_usd:.4f}")
-        print(f"GPT-4o TCO (100k pairs):     ${report.gpt4o_tco_per_100k_usd:.2f}")
+        print(f"Overall Accuracy:            {report.overall_accuracy * 100:.2f}% [SIMULATED]")
+        print(f"Ambiguous Band Accuracy:     {report.ambiguous_band_accuracy * 100:.2f}% [SIMULATED]")
+        print(f"Auto-Pass Precision:         {report.auto_pass_precision * 100:.2f}% [SIMULATED]")
+        print(f"Auto-Reject Precision:       {report.auto_reject_precision * 100:.2f}% [SIMULATED]")
+        print(f"Brier Calibration Score:     {report.brier_calibration_score:.4f} [SIMULATED] (<= 0.15)")
+        print("Mean Inference Latency:      N/A [SIMULATED - No live model timed]")
+        print("Local TCO (100k pairs):      N/A [SIMULATED - No live inference]")
+        print(f"GPT-4o TCO (100k pairs):     ${report.gpt4o_tco_per_100k_usd:.2f} [PROJECTED]")
         print("=" * 60 + "\n")
 
         if report.overall_accuracy < 0.80:
