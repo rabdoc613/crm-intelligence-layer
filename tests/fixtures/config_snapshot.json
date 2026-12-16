@@ -89,5 +89,45 @@
       "valid": false,
       "error_type": "ConfigurationError"
     }
+  },
+  {
+    "fixture_id": "F_CFG_008",
+    "stage": "config_validation",
+    "synthetic": true,
+    "input": {
+      "BLOCKING_MIN_COMPOSITE_SCORE": "0.30"
+    },
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
+  },
+  {
+    "fixture_id": "F_CFG_009",
+    "stage": "config_validation",
+    "synthetic": true,
+    "input": {
+      "JARO_WINKLER_WEIGHT": "0.5",
+      "LEVENSHTEIN_WEIGHT": "0.5",
+      "EXACT_DOMAIN_BONUS": "0.5"
+    },
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
+  },
+  {
+    "fixture_id": "F_CFG_010",
+    "stage": "config_validation",
+    "synthetic": true,
+    "input": {
+      "BLOCKING_MIN_COMPOSITE_SCORE": "0.4",
+      "AUTO_REJECT_CEILING": "0.4"
+    },
+    "expected_output": {
+      "valid": true,
+      "base_url": "http://localhost:11434",
+      "timeout": 120
+    }
   }
 ]

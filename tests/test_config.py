@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import pathlib
 
 import pytest
 
-from config import PROJECT_ROOT, Settings, load_settings
+from config import DUCKDB_PATH, PROJECT_ROOT, Settings, load_settings
 from src.crm_intelligence.errors import ConfigurationError
 
 
@@ -61,7 +62,7 @@ def test_cascade_inversion_raises() -> None:
 
 
 def test_weights_sum_zero_raises() -> None:
-    with pytest.raises(ConfigurationError, match="must sum to > 0.0"):
+    with pytest.raises(ConfigurationError, match="must sum to 1.0"):
         load_settings(
             {
                 "JARO_WINKLER_WEIGHT": "0.0",
@@ -69,3 +70,64 @@ def test_weights_sum_zero_raises() -> None:
                 "EXACT_DOMAIN_BONUS": "0.0",
             }
         )
+
+
+def test_weights_not_normalized_raises() -> None:
+    with pytest.raises(ConfigurationError, match="must sum to 1.0"):
+        load_settings(
+            {
+                "JARO_WINKLER_WEIGHT": "0.5",
+                "LEVENSHTEIN_WEIGHT": "0.5",
+                "EXACT_DOMAIN_BONUS": "0.5",
+            }
+        )
+
+
+def test_weights_within_tolerance_accepted() -> None:
+    settings = load_settings(
+        {
+            "JARO_WINKLER_WEIGHT": "0.5",
+            "LEVENSHTEIN_WEIGHT": "0.3",
+            "EXACT_DOMAIN_BONUS": "0.200001",
+        }
+    )
+    total = settings.JARO_WINKLER_WEIGHT + settings.LEVENSHTEIN_WEIGHT + settings.EXACT_DOMAIN_BONUS
+    assert abs(total - 1.0) <= 1e-5
+
+
+def test_weights_outside_tolerance_raises() -> None:
+    with pytest.raises(ConfigurationError, match="must sum to 1.0"):
+        load_settings(
+            {
+                "JARO_WINKLER_WEIGHT": "0.5",
+                "LEVENSHTEIN_WEIGHT": "0.3",
+                "EXACT_DOMAIN_BONUS": "0.2001",
+            }
+        )
+
+
+def test_blocking_below_auto_reject_raises() -> None:
+    with pytest.raises(ConfigurationError, match="must be >= AUTO_REJECT_CEILING"):
+        load_settings({"BLOCKING_MIN_COMPOSITE_SCORE": "0.30"})
+
+
+def test_blocking_equal_to_auto_reject_accepted() -> None:
+    settings = load_settings(
+        {"BLOCKING_MIN_COMPOSITE_SCORE": "0.4", "AUTO_REJECT_CEILING": "0.4"}
+    )
+    assert settings.BLOCKING_MIN_COMPOSITE_SCORE == settings.AUTO_REJECT_CEILING
+
+
+def test_duckdb_path_default() -> None:
+    settings = load_settings({})
+    assert settings.DUCKDB_PATH == PROJECT_ROOT / "data" / "synthetic" / "crm_records.duckdb"
+
+
+def test_duckdb_path_override(tmp_path: pathlib.Path) -> None:
+    target = tmp_path / "override.duckdb"
+    settings = load_settings({"DUCKDB_PATH": str(target)})
+    assert settings.DUCKDB_PATH == target
+
+
+def test_duckdb_path_constant_is_path() -> None:
+    assert isinstance(DUCKDB_PATH, pathlib.Path)

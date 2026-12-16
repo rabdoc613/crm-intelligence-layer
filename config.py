@@ -12,13 +12,16 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.7.0"
+__version__: str = "1.8.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261216-H4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 PROJECT_ROOT: Final[pathlib.Path] = pathlib.Path(__file__).resolve().parent
+
+# Hop 1 feature-weight normalization tolerance (SPEC-20261216-H4-REV1 §2.1)
+_WEIGHT_SUM_TOLERANCE: Final[float] = 1e-5
 
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -33,6 +36,12 @@ class Settings(BaseModel):
     OLLAMA_MODEL: str = Field(default="llama3.2:3b", min_length=1)
     OLLAMA_EMBED_MODEL: str = Field(default="nomic-embed-text", min_length=1)
     REQUEST_TIMEOUT_SECONDS: int = Field(default=120, gt=0, le=3600)
+
+    # DuckDB Persistence
+    DUCKDB_PATH: pathlib.Path = Field(
+        default=PROJECT_ROOT / "data" / "synthetic" / "crm_records.duckdb",
+        description="DuckDB database file path for CRM records",
+    )
 
     # Hop 1 Deterministic Blocking Parameters
     BLOCKING_MIN_COMPOSITE_SCORE: float = Field(default=0.65, ge=0.0, le=1.0)
@@ -137,16 +146,27 @@ class Settings(BaseModel):
     LOCAL_ELECTRICITY_COST_KWH: float = Field(default=0.15, ge=0.0)
 
     @model_validator(mode="after")
-    def validate_cascade_bounds(self) -> Settings:
-        """Enforce strict cascade threshold inequalities."""
+    def validate_cascade_and_weights(self) -> Settings:
+        """Enforce cascade ordering, blocking consistency, and normalized weights."""
+        # 1. Cascade threshold invariant
         if self.AUTO_REJECT_CEILING >= self.AUTO_PASS_FLOOR:
             raise ValueError(
                 f"AUTO_REJECT_CEILING ({self.AUTO_REJECT_CEILING}) must be strictly less than "
                 f"AUTO_PASS_FLOOR ({self.AUTO_PASS_FLOOR})"
             )
+
+        # 2. Blocking vs auto-reject invariant
+        if self.BLOCKING_MIN_COMPOSITE_SCORE < self.AUTO_REJECT_CEILING:
+            raise ValueError(
+                f"BLOCKING_MIN_COMPOSITE_SCORE ({self.BLOCKING_MIN_COMPOSITE_SCORE}) must be >= "
+                f"AUTO_REJECT_CEILING ({self.AUTO_REJECT_CEILING})"
+            )
+
+        # 3. Normalized feature weights invariant (sum == 1.0)
         weights_sum = self.JARO_WINKLER_WEIGHT + self.LEVENSHTEIN_WEIGHT + self.EXACT_DOMAIN_BONUS
-        if weights_sum <= 0.0:
-            raise ValueError(f"Hop 1 feature weights must sum to > 0.0, got {weights_sum}")
+        if abs(weights_sum - 1.0) > _WEIGHT_SUM_TOLERANCE:
+            raise ValueError(f"Hop 1 feature weights must sum to 1.0 (got {weights_sum:.4f})")
+
         return self
 
 
@@ -230,4 +250,4 @@ SCHEMA_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "schema.sql"
 CANDIDATE_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "candidate_schema.sql"
 ADJUDICATION_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "adjudication_schema.sql"
 GOVERNANCE_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "governance_schema.sql"
-DUCKDB_PATH: Final[pathlib.Path] = SYNTHETIC_DIR / "crm_records.duckdb"
+DUCKDB_PATH: Final[pathlib.Path] = _SETTINGS.DUCKDB_PATH
