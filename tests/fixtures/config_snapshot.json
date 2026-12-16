@@ -1,66 +1,93 @@
 [
   {
-    "fixture_id": "F-CFG-001",
+    "fixture_id": "F_CFG_001",
     "stage": "config_validation",
-    "spec_version": "SPEC-20261216-H4",
     "synthetic": true,
     "input": {
       "OLLAMA_HOST": "http://localhost:11434",
       "OLLAMA_MODEL": "llama3.2:3b",
       "OLLAMA_EMBED_MODEL": "nomic-embed-text",
-      "REQUEST_TIMEOUT_SECONDS": "120",
-      "BLOCKING_MIN_COMPOSITE_SCORE": "0.65",
-      "AUTO_PASS_FLOOR": "0.95",
-      "AUTO_REJECT_CEILING": "0.40"
+      "REQUEST_TIMEOUT_SECONDS": "120"
     },
-    "expected_valid": true,
-    "expected_error_type": null
+    "expected_output": {
+      "valid": true,
+      "base_url": "http://localhost:11434",
+      "timeout": 120
+    }
   },
   {
-    "fixture_id": "F-CFG-002",
+    "fixture_id": "F_CFG_002",
     "stage": "config_validation",
-    "spec_version": "SPEC-20261216-H4",
+    "synthetic": true,
+    "input": {
+      "REQUEST_TIMEOUT_SECONDS": "-10"
+    },
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
+  },
+  {
+    "fixture_id": "F_CFG_003",
+    "stage": "config_validation",
+    "synthetic": true,
+    "input": {
+      "OLLAMA_MODEL": ""
+    },
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
+  },
+  {
+    "fixture_id": "F_CFG_004",
+    "stage": "config_validation",
+    "synthetic": true,
+    "input": {
+      "REQUEST_TIMEOUT_SECONDS": "7200"
+    },
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
+  },
+  {
+    "fixture_id": "F_CFG_005",
+    "stage": "config_validation",
     "synthetic": true,
     "input": {
       "OLLAMA_HOST": "ftp://localhost:11434"
     },
-    "expected_valid": false,
-    "expected_error_type": "ConfigurationError"
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
   },
   {
-    "fixture_id": "F-CFG-003",
+    "fixture_id": "F_CFG_006",
     "stage": "config_validation",
-    "spec_version": "SPEC-20261216-H4",
     "synthetic": true,
     "input": {
-      "REQUEST_TIMEOUT_SECONDS": "0"
+      "AUTO_REJECT_CEILING": "0.95",
+      "AUTO_PASS_FLOOR": "0.40"
     },
-    "expected_valid": false,
-    "expected_error_type": "ConfigurationError"
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
   },
   {
-    "fixture_id": "F-CFG-004",
+    "fixture_id": "F_CFG_007",
     "stage": "config_validation",
-    "spec_version": "SPEC-20261216-H4",
-    "synthetic": true,
-    "input": {
-      "AUTO_PASS_FLOOR": "0.40",
-      "AUTO_REJECT_CEILING": "0.95"
-    },
-    "expected_valid": false,
-    "expected_error_type": "ConfigurationError"
-  },
-  {
-    "fixture_id": "F-CFG-005",
-    "stage": "config_validation",
-    "spec_version": "SPEC-20261216-H4",
     "synthetic": true,
     "input": {
       "JARO_WINKLER_WEIGHT": "0.0",
       "LEVENSHTEIN_WEIGHT": "0.0",
       "EXACT_DOMAIN_BONUS": "0.0"
     },
-    "expected_valid": false,
-    "expected_error_type": "ConfigurationError"
+    "expected_output": {
+      "valid": false,
+      "error_type": "ConfigurationError"
+    }
   }
 ]

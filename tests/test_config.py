@@ -1,23 +1,37 @@
-"""Unit and Snapshot Tests for Centralized Configuration (config.py).
-
-CRM Intelligence Layer — Phase H4
-"""
+"""Unit tests for config boundary validation against JSON snapshot fixtures."""
 
 from __future__ import annotations
 
 import json
+
 import pytest
-from config import (
-    ADJUDICATION_MODEL_NAME,
-    AUTO_PASS_FLOOR,
-    AUTO_REJECT_CEILING,
-    BLOCKING_MIN_COMPOSITE_SCORE,
-    EMBEDDING_MODEL_NAME,
-    PROJECT_ROOT,
-    Settings,
-    load_settings,
-)
+
+from config import PROJECT_ROOT, Settings, load_settings
 from src.crm_intelligence.errors import ConfigurationError
+
+
+def test_config_fixtures() -> None:
+    fixture_path = PROJECT_ROOT / "tests" / "fixtures" / "config_snapshot.json"
+    fixtures = json.loads(fixture_path.read_text(encoding="utf-8"))
+    assert len(fixtures) >= 5
+
+    for f in fixtures:
+        raw_input = f["input"]
+        expected = f["expected_output"]
+        if expected["valid"]:
+            settings = load_settings(raw_input)
+            assert isinstance(settings, Settings)
+            assert settings.REQUEST_TIMEOUT_SECONDS == expected["timeout"]
+            assert settings.OLLAMA_HOST.rstrip("/") == expected["base_url"]
+        else:
+            with pytest.raises(ConfigurationError) as excinfo:
+                load_settings(raw_input)
+            assert type(excinfo.value).__name__ == expected["error_type"]
+
+
+def test_project_root_deterministic() -> None:
+    assert PROJECT_ROOT.exists()
+    assert (PROJECT_ROOT / "config.py").exists()
 
 
 def test_default_settings_valid() -> None:
@@ -48,24 +62,10 @@ def test_cascade_inversion_raises() -> None:
 
 def test_weights_sum_zero_raises() -> None:
     with pytest.raises(ConfigurationError, match="must sum to > 0.0"):
-        load_settings({
-            "JARO_WINKLER_WEIGHT": "0.0",
-            "LEVENSHTEIN_WEIGHT": "0.0",
-            "EXACT_DOMAIN_BONUS": "0.0",
-        })
-
-
-def test_config_snapshot_fixture_parity() -> None:
-    fixture_path = PROJECT_ROOT / "tests" / "fixtures" / "config_snapshot.json"
-    assert fixture_path.exists()
-    fixtures = json.loads(fixture_path.read_text(encoding="utf-8"))
-    assert len(fixtures) >= 5
-
-    for f in fixtures:
-        inp = f["input"]
-        if f["expected_valid"]:
-            s = load_settings(inp)
-            assert s is not None
-        else:
-            with pytest.raises(ConfigurationError):
-                load_settings(inp)
+        load_settings(
+            {
+                "JARO_WINKLER_WEIGHT": "0.0",
+                "LEVENSHTEIN_WEIGHT": "0.0",
+                "EXACT_DOMAIN_BONUS": "0.0",
+            }
+        )
