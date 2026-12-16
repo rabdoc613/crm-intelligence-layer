@@ -9,10 +9,10 @@ import os
 import pathlib
 from typing import Final, Mapping
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.6.0"
+__version__: str = "1.7.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261216-H4"
@@ -135,6 +135,19 @@ class Settings(BaseModel):
     CLAUDE_HAIKU_OUTPUT_COST_PER_M: float = Field(default=4.00, ge=0.0)
     LOCAL_POWER_DRAW_WATTS: float = Field(default=45.0, ge=0.0)
     LOCAL_ELECTRICITY_COST_KWH: float = Field(default=0.15, ge=0.0)
+
+    @model_validator(mode="after")
+    def validate_cascade_bounds(self) -> Settings:
+        """Enforce strict cascade threshold inequalities."""
+        if self.AUTO_REJECT_CEILING >= self.AUTO_PASS_FLOOR:
+            raise ValueError(
+                f"AUTO_REJECT_CEILING ({self.AUTO_REJECT_CEILING}) must be strictly less than "
+                f"AUTO_PASS_FLOOR ({self.AUTO_PASS_FLOOR})"
+            )
+        weights_sum = self.JARO_WINKLER_WEIGHT + self.LEVENSHTEIN_WEIGHT + self.EXACT_DOMAIN_BONUS
+        if weights_sum <= 0.0:
+            raise ValueError(f"Hop 1 feature weights must sum to > 0.0, got {weights_sum}")
+        return self
 
 
 def load_settings(env_override: Mapping[str, str] | None = None) -> Settings:
