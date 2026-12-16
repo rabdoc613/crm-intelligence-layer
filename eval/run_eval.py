@@ -11,7 +11,6 @@ import pathlib
 import sys
 import time
 
-# Ensure project root is present in sys.path when invoked directly as python eval/run_eval.py
 _PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
@@ -27,7 +26,7 @@ from src.crm_intelligence.evaluator import (
 from src.crm_intelligence.orchestrator import classify_confidence_band
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.0.1"
+__version__: str = "1.1.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261216-H4"
@@ -123,8 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         report = compute_evaluation_metrics(evaluation_results)
 
         # Generate output reports
-        tco_file = generate_tco_report(report)
-        ret_file = generate_retrieval_report(report)
+        generate_tco_report(report)
+        generate_retrieval_report(report)
 
         print("\n" + "=" * 60)
         print("CRM INTELLIGENCE LAYER — BENCHMARK EVALUATION REPORT")

@@ -20,7 +20,7 @@ from src.crm_intelligence.schemas import EvalMetricReport
 
 def test_load_golden_set_valid():
     records = load_golden_set()
-    assert len(records) >= 10
+    assert len(records) == 50
     first = records[0]
     assert "pair_id" in first
     assert "ground_truth_decision" in first
@@ -82,7 +82,7 @@ def test_compute_evaluation_metrics_empty():
 
 def test_generate_tco_and_retrieval_reports(tmp_path):
     report = EvalMetricReport(
-        total_pairs_evaluated=10,
+        total_pairs_evaluated=50,
         overall_accuracy=0.90,
         ambiguous_band_accuracy=0.85,
         auto_pass_precision=1.0,

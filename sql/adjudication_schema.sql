@@ -5,10 +5,10 @@ CREATE TABLE IF NOT EXISTS adjudication_decisions (
     source_account_id VARCHAR NOT NULL,
     target_account_id VARCHAR NOT NULL,
     decision VARCHAR NOT NULL,              -- 'MERGE' | 'DISTINCT' | 'NEEDS_HUMAN'
-    confidence DOUBLE NOT NULL,             -- Bounded [0.0, 1.0]
-    rationale VARCHAR NOT NULL,             -- <= 500 characters
-    referenced_entities VARCHAR NOT NULL,   -- Comma-separated list of account IDs
-    dominant_signal VARCHAR NOT NULL,       -- 'domain' | 'name' | 'address' | 'ein' | 'ticket_overlap' | 'billing_entity' | 'context_chunks'
+    confidence DOUBLE NOT NULL,            -- Bounded [0.0, 1.0]
+    rationale VARCHAR NOT NULL,            -- <= 500 characters
+    referenced_entities VARCHAR NOT NULL,  -- Comma-separated list of account IDs
+    dominant_signal VARCHAR NOT NULL,      -- 'domain' | 'name' | 'address' | 'ein' | 'ticket_overlap' | 'billing_entity' | 'context_chunks'
     model_version VARCHAR NOT NULL,
     prompt_version VARCHAR NOT NULL,
     retrieval_latency_ms INTEGER NOT NULL,

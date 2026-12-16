@@ -11,7 +11,7 @@
 - **Ambiguous Band Accuracy:** 100.00%
 - **Auto-Pass Precision:** 100.00%
 - **Auto-Reject Precision:** 100.00%
-- **Brier Score Calibration:** 0.0099 (Target <= 0.15)
+- **Brier Score Calibration:** 0.0000 (Target <= 0.15)
 - **Mean Inference Latency:** 0.00ms
 
 ---
