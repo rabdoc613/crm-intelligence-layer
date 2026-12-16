@@ -15,3 +15,11 @@
 ## Change ID: ADR-H0-004 (Schema Column Alignment)
 - **Module:** `sql/schema.sql`
 - **Rationale:** Adds `billing_entity_name` to subscriptions schema to maintain parity with synthetic CRM generator output.
+
+## Change ID: ADR-H4-005 (Config Invariant Enforcement & Error Decoupling)
+- **Ruling Reference:** SRR-CFG-001 / SRR-CFG-002 (SPEC-20261216-H4-REV1)
+- **Modules:** `config.py`, `crm_error_core.py`, `src/crm_intelligence/errors.py`, `.env.example`
+- **Rationale:**
+  1. Enforces strict mathematical invariants in `config.py`: `AUTO_REJECT_CEILING < AUTO_PASS_FLOOR`, `BLOCKING_MIN_COMPOSITE_SCORE >= AUTO_REJECT_CEILING`, and feature weights sum to 1.0 (tolerance 1e-5).
+  2. Resolves circular import deadlock by relocating `CrmIntelligenceError` and `ConfigurationError` to root leaf module `crm_error_core.py`.
+  3. Establishes explicit `DUCKDB_PATH` setting and synchronizes all 33 settings fields in `.env.example` backed by parity unit tests.
