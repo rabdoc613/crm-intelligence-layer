@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+from unittest.mock import MagicMock
 
 import duckdb
 import pytest
@@ -195,8 +196,9 @@ def test_governance_pipeline_rollback_on_fault(
     monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", tmp_path / "pending_queue.jsonl")
 
     faulty = _FaultInjectingConnection(test_db)
+    connection = MagicMock(spec=duckdb.DuckDBPyConnection, wraps=faulty)
     try:
-        execute_governance_pipeline(faulty)
+        execute_governance_pipeline(connection)
     except Exception:
         pass  # Raising and containing the fault are both acceptable; the invariant below is not.
 
@@ -207,10 +209,11 @@ def test_governance_pipeline_rollback_on_fault(
     ).fetchone()
     assert row == ("active", None)
 
-    committed = test_db.execute(
+    committed_row = test_db.execute(
         "SELECT COUNT(*) FROM governance_audit_log WHERE final_disposition = 'COMMITTED';"
-    ).fetchone()[0]
-    assert committed == 0
+    ).fetchone()
+    assert committed_row is not None
+    assert committed_row[0] == 0
 
 
 def test_governance_fixture_parity(
@@ -265,6 +268,7 @@ def test_governance_pipeline_hitl_queued_on_policy(
     row = test_db.execute(
         "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
     ).fetchone()
+    assert row is not None
     assert row[0] == "active"
     assert hitl_file.exists()
 
@@ -290,4 +294,5 @@ def test_governance_pipeline_distinct_decision(
     row = test_db.execute(
         "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
     ).fetchone()
+    assert row is not None
     assert row[0] == "active"

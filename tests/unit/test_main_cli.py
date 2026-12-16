@@ -11,6 +11,8 @@ import pytest
 import main
 from src.crm_intelligence.schemas import PipelineRunSummary
 
+_REAL_DUCKDB_CONNECT = duckdb.connect
+
 
 def test_main_cli_help(capsys):
     with pytest.raises(SystemExit) as exc_info:
@@ -36,7 +38,7 @@ def test_main_cli_dry_run_success(monkeypatch):
         )
 
     monkeypatch.setattr("main.run_full_pipeline", mock_run_full_pipeline)
-    monkeypatch.setattr("duckdb.connect", lambda path: duckdb.connect(":memory:"))
+    monkeypatch.setattr("duckdb.connect", lambda path: _REAL_DUCKDB_CONNECT(":memory:"))
 
     exit_code = main.main(["--dry-run"])
     assert exit_code == 0
@@ -57,7 +59,7 @@ def test_main_cli_zero_candidates_warning(monkeypatch):
         )
 
     monkeypatch.setattr("main.run_full_pipeline", mock_run_empty)
-    monkeypatch.setattr("duckdb.connect", lambda path: duckdb.connect(":memory:"))
+    monkeypatch.setattr("duckdb.connect", lambda path: _REAL_DUCKDB_CONNECT(":memory:"))
 
     exit_code = main.main(["--dry-run"])
     assert exit_code == 1

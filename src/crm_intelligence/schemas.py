@@ -10,7 +10,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.7.0"
+__version__: str = "1.7.1"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261216-H4"
@@ -87,7 +87,7 @@ class PreflightReport:
     missing_models: tuple[str, ...]
     discovered_models: tuple[str, ...]
     status_message: str
-    execution_latency_ms: int
+    execution_latency_ms: int = 0
 
 
 # ── Phase H1 Blocking & Deterministic Scoring Schemas ────────────────────────
@@ -246,6 +246,7 @@ class AuditLogEntry:
     reversibility_passed: bool
     model_version: str
     prompt_version: str
+    execution_latency_ms: int = 0
 
 
 @dataclass(frozen=True)

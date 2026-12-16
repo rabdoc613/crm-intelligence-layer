@@ -60,8 +60,7 @@ def test_orchestration_fixture_parity():
 def test_orchestrator_dry_run_zero_mutation(monkeypatch):
     test_conn = duckdb.connect(":memory:")
 
-    # Mock candidate pipeline to emit 2 synthetic candidate pairs
-    def mock_candidate_pipeline(*args, **kwargs):
+    def mock_fetch_candidates(*args, **kwargs):
         return [
             CandidatePair(
                 pair_id="PAIR-TEST-001",
@@ -79,8 +78,8 @@ def test_orchestrator_dry_run_zero_mutation(monkeypatch):
         ]
 
     monkeypatch.setattr(
-        "src.crm_intelligence.orchestrator.execute_candidate_pipeline",
-        mock_candidate_pipeline,
+        "src.crm_intelligence.orchestrator._fetch_candidates",
+        mock_fetch_candidates,
     )
 
     summary = run_full_pipeline(duckdb_conn=test_conn, dry_run=True)
