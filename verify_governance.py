@@ -54,7 +54,7 @@ def main() -> int:
             return 1
 
         conn = duckdb.connect(str(DUCKDB_PATH))
-        entries = execute_governance_pipeline(conn)
+        entries = execute_governance_pipeline(conn, dry_run=args.dry_run)
         conn.close()
 
         if not entries:

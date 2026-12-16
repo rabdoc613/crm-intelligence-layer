@@ -108,6 +108,7 @@ def _ensure_governance_schema(conn: duckdb.DuckDBPyConnection) -> None:
 
 def execute_governance_pipeline(
     duckdb_conn: duckdb.DuckDBPyConnection | None = None,
+    dry_run: bool = False,
 ) -> list[AuditLogEntry]:
     """Orchestrate four-gate validation, write audit records, enqueue HITL tickets, and execute atomic DuckDB commits.
 
@@ -265,24 +266,28 @@ def execute_governance_pipeline(
                 execution_latency_ms=elapsed_ms,
             )
 
-            # Stage 3: Write audit entry and enqueue HITL if applicable
-            write_audit_log_entry(audit_entry)
+            # Stage 3: Write audit entry and enqueue HITL if applicable (bypassed on dry_run)
+            if not dry_run:
+                write_audit_log_entry(audit_entry)
 
-            if final_disposition in ("HITL_QUEUED", "REJECTED_VALIDATION"):
-                hitl_item = HitlQueueItem(
-                    queue_id=f"HITL-{uuid.uuid4().hex[:12].upper()}",
-                    candidate_pair_id=pair_id,
-                    queued_at=timestamp_iso,
-                    queue_reason=hitl_queue_reason or "UNKNOWN",
-                    source_account_id=src_id,
-                    target_account_id=tgt_id,
-                    recommended_decision=decision,
-                    confidence=float(confidence),
-                    rationale=rationale,
-                )
-                enqueue_hitl_ticket(hitl_item)
+                if final_disposition in ("HITL_QUEUED", "REJECTED_VALIDATION"):
+                    hitl_item = HitlQueueItem(
+                        queue_id=f"HITL-{uuid.uuid4().hex[:12].upper()}",
+                        candidate_pair_id=pair_id,
+                        queued_at=timestamp_iso,
+                        queue_reason=hitl_queue_reason or "UNKNOWN",
+                        source_account_id=src_id,
+                        target_account_id=tgt_id,
+                        recommended_decision=decision,
+                        confidence=float(confidence),
+                        rationale=rationale,
+                    )
+                    enqueue_hitl_ticket(hitl_item)
 
-            # Stage 4: Atomic Governed Database Commit
+            # Stage 4: Atomic Governed Database Commit (bypassed on dry_run)
+            if dry_run:
+                audit_entries.append(audit_entry)
+                continue
             try:
                 conn.execute("BEGIN TRANSACTION;")
                 # Insert governance audit row
