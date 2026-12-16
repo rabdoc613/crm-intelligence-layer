@@ -6,25 +6,31 @@ CRM Intelligence Layer — Phase H0, H1, H2, H3 & H4.
 from __future__ import annotations
 
 from typing import ClassVar
+from crm_error_core import ConfigurationError, CrmIntelligenceError
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.6.0"
+__version__: str = "1.7.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261216-H4-REV1"
 # ─────────────────────────────────────────────────────────────
 
-
-class CrmIntelligenceError(Exception):
-    """Base exception for all CRM Intelligence Layer errors."""
-
-    exit_code: ClassVar[int] = 2
-
-
-class ConfigurationError(CrmIntelligenceError):
-    """Raised when environment settings or configuration paths fail validation."""
-
-    exit_code: ClassVar[int] = 1
+__all__ = [
+    "CrmIntelligenceError",
+    "ConfigurationError",
+    "InvalidInputError",
+    "DatabaseError",
+    "IngestionError",
+    "ServiceUnavailableError",
+    "MalformedResponseError",
+    "VectorStoreError",
+    "AdjudicationError",
+    "GovernanceError",
+    "FactualityError",
+    "PolicyViolationError",
+    "OrchestrationError",
+    "EvaluationError",
+]
 
 
 class InvalidInputError(CrmIntelligenceError):

@@ -10,9 +10,10 @@ import pathlib
 from typing import Final, Mapping
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from crm_error_core import ConfigurationError
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.8.0"
+__version__: str = "1.9.0"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261216-H4-REV1"
@@ -180,9 +181,7 @@ def load_settings(env_override: Mapping[str, str] | None = None) -> Settings:
             raise ValueError(f"OLLAMA_HOST must use http:// or https:// scheme, got: {host}")
         return settings_obj
     except Exception as exc:
-        from src.crm_intelligence.errors import ConfigurationError
-
-        raise ConfigurationError(f"Configuration validation failed: {exc}") from exc
+        raise ConfigurationError(f"Invalid configuration: {exc}") from exc
 
 
 _SETTINGS: Final[Settings] = load_settings()
