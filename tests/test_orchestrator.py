@@ -11,6 +11,7 @@ import pytest
 import duckdb
 
 import config
+from src.crm_intelligence.db import init_schema
 from src.crm_intelligence.errors import InvalidInputError
 from src.crm_intelligence.orchestrator import (
     classify_confidence_band,
@@ -59,8 +60,16 @@ def test_orchestration_fixture_parity():
 
 def test_orchestrator_dry_run_zero_mutation(monkeypatch):
     test_conn = duckdb.connect(":memory:")
+    # Initialize base schema, candidate schema, and adjudication schema for foreign keys
+    init_schema(test_conn)
+    if config.CANDIDATE_SQL_PATH.exists():
+        with open(config.CANDIDATE_SQL_PATH, "r", encoding="utf-8") as f:
+            test_conn.execute(f.read())
+    if config.ADJUDICATION_SQL_PATH.exists():
+        with open(config.ADJUDICATION_SQL_PATH, "r", encoding="utf-8") as f:
+            test_conn.execute(f.read())
 
-    def mock_fetch_candidates(*args, **kwargs):
+    def mock_generate_candidates(*args, **kwargs):
         return [
             CandidatePair(
                 pair_id="PAIR-TEST-001",
@@ -78,8 +87,8 @@ def test_orchestrator_dry_run_zero_mutation(monkeypatch):
         ]
 
     monkeypatch.setattr(
-        "src.crm_intelligence.orchestrator._fetch_candidates",
-        mock_fetch_candidates,
+        "src.crm_intelligence.orchestrator.generate_candidate_pairs",
+        mock_generate_candidates,
     )
 
     summary = run_full_pipeline(duckdb_conn=test_conn, dry_run=True)
