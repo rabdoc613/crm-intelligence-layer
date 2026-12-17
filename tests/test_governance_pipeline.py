@@ -156,9 +156,8 @@ def test_evaluate_decision_gates_clean_pass() -> None:
         source_system="Salesforce",
         billing_country="US",
         ticket_count=5,
-        contact_emails=(),
-        active_mrr_cents=1000,
-        event_type_variety=2,
+        contact_email_domains=(),
+        active_mrr_usd=1000.0,
     )
     tgt_ctx = StructuredAccountContext(
         account_id="ACC-002",
@@ -170,9 +169,8 @@ def test_evaluate_decision_gates_clean_pass() -> None:
         source_system="HubSpot",
         billing_country="US",
         ticket_count=10,
-        contact_emails=(),
-        active_mrr_cents=1000,
-        event_type_variety=2,
+        contact_email_domains=(),
+        active_mrr_usd=1000.0,
     )
 
     val = evaluate_decision_gates(decision, src_ctx, tgt_ctx)
@@ -424,9 +422,8 @@ def test_governance_fixture_execution_parity(
                 source_system="Salesforce",
                 billing_country=inp["source_country"],
                 ticket_count=inp["source_tickets"],
-                contact_emails=(),
-                active_mrr_cents=1000,
-                event_type_variety=1,
+                contact_email_domains=(),
+                active_mrr_usd=1000.0,
             )
             tgt_ctx = StructuredAccountContext(
                 account_id="ACC-002",
@@ -438,9 +435,8 @@ def test_governance_fixture_execution_parity(
                 source_system="HubSpot",
                 billing_country=inp["target_country"],
                 ticket_count=inp["target_tickets"],
-                contact_emails=(),
-                active_mrr_cents=1000,
-                event_type_variety=1,
+                contact_email_domains=(),
+                active_mrr_usd=1000.0,
             )
             val = evaluate_decision_gates(decision, src_ctx, tgt_ctx)
             if "factuality_passed" in exp:
