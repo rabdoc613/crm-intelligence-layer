@@ -10,10 +10,10 @@ import requests
 from pydantic import ValidationError
 
 from config import (
-    TAGS_ENDPOINT,
-    OLLAMA_GENERATION_MODEL,
-    OLLAMA_EMBEDDING_MODEL,
+    OLLAMA_EMBED_MODEL,
+    OLLAMA_MODEL,
     REQUEST_TIMEOUT_SECONDS,
+    TAGS_ENDPOINT,
 )
 from src.crm_intelligence.errors import (
     ConfigurationError,
@@ -22,8 +22,12 @@ from src.crm_intelligence.errors import (
 )
 from src.crm_intelligence.schemas import OllamaTagsResponse, PreflightReport
 
-__version__ = "1.2.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.3.0"
+__last_modified__: str = "2026-12-16"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261216-H4-REV1"
+# ─────────────────────────────────────────────────────────────
 
 
 def _is_model_available(required: str, discovered: tuple[str, ...]) -> bool:
@@ -37,8 +41,8 @@ def _is_model_available(required: str, discovered: tuple[str, ...]) -> bool:
 
 def check_ollama_status(
     tags_url: str = TAGS_ENDPOINT,
-    generation_model: str = OLLAMA_GENERATION_MODEL,
-    embedding_model: str = OLLAMA_EMBEDDING_MODEL,
+    generation_model: str = OLLAMA_MODEL,
+    embedding_model: str = OLLAMA_EMBED_MODEL,
     timeout: int = REQUEST_TIMEOUT_SECONDS,
 ) -> PreflightReport:
     """Check whether Ollama is reachable and all required models are installed."""
@@ -74,7 +78,7 @@ def check_ollama_status(
     discovered_names = tuple(m.name for m in parsed.models)
     gen_found = _is_model_available(generation_model, discovered_names)
     embed_found = _is_model_available(embedding_model, discovered_names)
-    
+
     missing = tuple(
         model
         for model, found in ((generation_model, gen_found), (embedding_model, embed_found))
@@ -113,7 +117,7 @@ def main() -> int:
             print(f"       Run 'ollama pull {missing}' to install.")
         return 1
 
-    print(f"[PASS] All required models ready: {OLLAMA_GENERATION_MODEL}, {OLLAMA_EMBEDDING_MODEL}")
+    print(f"[PASS] All required models ready: {OLLAMA_MODEL}, {OLLAMA_EMBED_MODEL}")
     return 0
 
 
