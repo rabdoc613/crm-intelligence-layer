@@ -1,7 +1,7 @@
 # Total Cost of Ownership (TCO) Model: Local LLM vs Cloud API
 
-**CRM Intelligence Layer — Phase H4 Benchmark Evaluation**  
-**Evaluation Date:** 2026-12-16  
+**CRM Intelligence Layer — Phase H5 Benchmark Evaluation**  
+**Evaluation Date:** 2026-12-17  
 **Evaluated Golden Pairs:** 50  
 **Execution Mode:** SIMULATED (BFA-01 Audit Standard)  
 
@@ -21,9 +21,9 @@
 | Infrastructure / Model Tier | Input Cost / 1M | Output Cost / 1M | Projected TCO (100k Pairs) | Relative Multiplier |
 |:---|:---:|:---:|:---:|:---:|
 | **Local Llama 3.2 (Ollama)** | Electricity | Electricity | **[SIMULATED - No live inference]** | **Baseline (1.0x)** |
-| **Claude 3.5 Haiku** | $0.80 | $4.00 | $33.34 [PROJECTED] | — |
-| **GPT-4o** | $2.50 | $10.00 | $93.26 [PROJECTED] | — |
-| **Claude 3.5 Sonnet** | $3.00 | $15.00 | $125.01 [PROJECTED] | — |
+| **Claude 3.5 Haiku** | $0.80 | $4.00 | $57.20 [PROJECTED] | — |
+| **GPT-4o** | $2.50 | $10.00 | $160.00 [PROJECTED] | — |
+| **Claude 3.5 Sonnet** | $3.00 | $15.00 | $214.50 [PROJECTED] | — |
 
 ---
 
