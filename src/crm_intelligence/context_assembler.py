@@ -23,7 +23,7 @@ from src.crm_intelligence.schemas import (
 from src.crm_intelligence.vector_store import query_semantic_chunks
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.2.0"
+__version__: str = "1.2.1"
 __last_modified__: str = "2026-12-17"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261217-WAVE2-REV1"
@@ -32,11 +32,23 @@ __spec_version__: str = "SPEC-20261217-WAVE2-REV1"
 logger: Final[logging.Logger] = logging.getLogger(__name__)
 
 
+def _table_columns(duckdb_conn: duckdb.DuckDBPyConnection, table: str) -> set[str]:
+    """Return lowercase column names for a DuckDB table."""
+    try:
+        rows = duckdb_conn.execute(
+            "SELECT lower(column_name) FROM information_schema.columns WHERE lower(table_name) = ?",
+            [table.lower()],
+        ).fetchall()
+        return {str(r[0]) for r in rows}
+    except Exception:
+        return set()
+
+
 def fetch_structured_context(
     duckdb_conn: duckdb.DuckDBPyConnection,
     account_id: str,
 ) -> StructuredAccountContext:
-    """Retrieve deterministic relational facts for an account ID from DuckDB, projecting country."""
+    """Retrieve deterministic relational facts for an account ID from DuckDB, projecting country defensively."""
     if duckdb_conn is None:
         raise InvalidInputError("Connection handle cannot be None.")
 
@@ -44,9 +56,16 @@ def fetch_structured_context(
         raise InvalidInputError("account_id must be a non-empty string.")
 
     try:
-        # 1. Base account query (projecting country for DEF-004)
-        account_row = duckdb_conn.execute(
-            """
+        # Determine available country column defensively for DEF-004
+        cols = _table_columns(duckdb_conn, "accounts")
+        if "country" in cols:
+            country_expr = "country"
+        elif "billing_country" in cols:
+            country_expr = "billing_country AS country"
+        else:
+            country_expr = "CAST(NULL AS VARCHAR) AS country"
+
+        query = f"""
             SELECT 
                 account_id,
                 name,
@@ -54,13 +73,13 @@ def fetch_structured_context(
                 phone,
                 billing_address,
                 industry,
-                country,
+                {country_expr},
                 source_system
             FROM accounts
             WHERE account_id = ?
-            """,
-            [account_id],
-        ).fetchone()
+        """
+
+        account_row = duckdb_conn.execute(query, [account_id]).fetchone()
 
         if account_row is None:
             raise InvalidInputError(f"Account ID '{account_id}' not found in database.")
