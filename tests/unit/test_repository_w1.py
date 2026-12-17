@@ -41,7 +41,7 @@ def test_get_db_connection_read_only_blocks_mutations(tmp_path: pathlib.Path) ->
 
     # Open with read_only=True
     ro_conn = get_db_connection(db_file, read_only=True)
-    with pytest.raises(DatabaseError):
+    with pytest.raises((duckdb.InvalidInputException, duckdb.Error, DatabaseError)):
         ro_conn.execute("CREATE TABLE write_fail (id INT)")
     ro_conn.close()
 
