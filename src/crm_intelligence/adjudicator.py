@@ -1,6 +1,6 @@
 """Local LLM Inference, Prompt Rendering & Deterministic Schema Validation.
 
-CRM Intelligence Layer — Phase H2
+CRM Intelligence Layer — Wave 2 Remediation (SPEC-20261217-WAVE2-REV1)
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from config import (
 from src.crm_intelligence.errors import (
     AdjudicationError,
     ConfigurationError,
+    InvalidInputError,
     ServiceUnavailableError,
 )
 from src.crm_intelligence.schemas import (
@@ -35,10 +36,10 @@ from src.crm_intelligence.schemas import (
 )
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.1.0"
-__last_modified__: str = "2026-12-16"
+__version__: str = "1.2.0"
+__last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE2-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
@@ -65,11 +66,9 @@ def format_adjudication_prompt(
             f"Invalid prompt template format in {template_file}; missing frontmatter"
         )
 
-    # Deterministic template parser without external template engine baggage
     system_block = parts[1].replace("system: |", "").strip()
     user_template = parts[2].strip()
 
-    # Variable substitution
     src = context.source_account
     tgt = context.target_account
 
@@ -97,7 +96,6 @@ def format_adjudication_prompt(
         .replace("{{ \"%.2f\" | format(target_account.active_mrr_usd) }}", f"{tgt.active_mrr_usd:.2f}")
     )
 
-    # Render retrieved chunks block
     if context.retrieved_chunks:
         chunk_lines = [
             f"- [{c.source_type} | Account: {c.account_id}]: {c.text_content}"
@@ -107,7 +105,6 @@ def format_adjudication_prompt(
     else:
         rendered_chunks = "- (No additional unstructured ticket or note context available)"
 
-    # Replace Jinja loop container
     chunk_start = rendered_user.find("{% if retrieved_chunks %}")
     chunk_end = rendered_user.find("{% endif %}")
     if chunk_start != -1 and chunk_end != -1:
@@ -122,22 +119,22 @@ def format_adjudication_prompt(
 
 def validate_adjudication_response(
     raw_json: dict[str, Any],
-    valid_account_ids: set[str],
+    valid_account_ids: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Validate parsed LLM JSON against strict JSON schema and referenced entities."""
+    """Validate parsed LLM JSON against strict JSON schema without filtering raw referenced entities."""
     try:
         jsonschema.validate(instance=raw_json, schema=DECISION_JSON_SCHEMA)
     except jsonschema.ValidationError as exc:
         raise AdjudicationError(f"LLM output violated JSON schema: {exc.message}") from exc
 
-    # Enforce boundary: referenced entities must exist in valid_account_ids
-    for ref_id in raw_json.get("referenced_entities", []):
-        if ref_id not in valid_account_ids:
-            logger.warning(
-                "LLM referenced entity '%s' outside valid set %s; filtering",
-                ref_id,
-                valid_account_ids,
-            )
+    if valid_account_ids:
+        for ref_id in raw_json.get("referenced_entities", []):
+            if ref_id not in valid_account_ids:
+                logger.warning(
+                    "LLM referenced entity '%s' outside valid set %s; preserving raw reference for Gate 3b probe",
+                    ref_id,
+                    valid_account_ids,
+                )
 
     return raw_json
 
@@ -148,7 +145,10 @@ def adjudicate_candidate_pair(
     model: str = OLLAMA_MODEL,
     timeout: int = REQUEST_TIMEOUT_SECONDS,
 ) -> AdjudicationDecision:
-    """Dispatch adjudication prompt to local Ollama daemon, validate, and return decision."""
+    """Dispatch adjudication prompt to local Ollama daemon, validate schema, and return decision with raw referenced entities."""
+    if context is None:
+        raise InvalidInputError("Context payload cannot be None")
+
     system_prompt, user_prompt = format_adjudication_prompt(context)
     valid_ids = {context.source_account.account_id, context.target_account.account_id}
 
@@ -207,9 +207,8 @@ def adjudicate_candidate_pair(
         decision_val = validated["decision"]
         confidence_val = float(validated["confidence"])
         rationale_val = str(validated["rationale"])[:500]
-        ref_entities = tuple(
-            e for e in validated["referenced_entities"] if e in valid_ids
-        ) or tuple(valid_ids)
+        # DEF-003: Raw entity extraction without mutation or sanitization
+        ref_entities = tuple(str(e) for e in validated.get("referenced_entities", []))
         dominant_signal_val = validated["dominant_signal"]
     except Exception as exc:
         logger.warning(

@@ -1,6 +1,6 @@
 """Vector Store Ingestion, Chunking & Semantic Search using ChromaDB.
 
-CRM Intelligence Layer — Phase H2
+CRM Intelligence Layer — Wave 2 Remediation (SPEC-20261217-WAVE2-REV1)
 """
 
 from __future__ import annotations
@@ -28,10 +28,10 @@ from src.crm_intelligence.errors import (
 from src.crm_intelligence.schemas import TextChunk
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.2.0"
-__last_modified__: str = "2026-12-16"
+__version__: str = "1.3.0"
+__last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE2-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
@@ -54,10 +54,7 @@ def chunk_text_content(
     chunk_size: int = 512,
     overlap: int = 64,
 ) -> list[str]:
-    """Slice string into overlapping character windows of bounded length.
-
-    Treats chunk_size and overlap as token/character boundaries.
-    """
+    """Slice string into overlapping character windows of bounded length."""
     if text is None:
         return []
 
@@ -131,11 +128,11 @@ def generate_embedding(
 
 
 def initialize_vector_store(
-    persist_dir: pathlib.Path | None = None,
+    persist_dir: pathlib.Path | str | None = None,
     collection_name: str | None = None,
 ) -> Any:
-    """Acquire persistent ChromaDB client and retrieve or create target collection."""
-    target_dir = persist_dir or CHROMA_PERSIST_DIR
+    """Acquire persistent ChromaDB client and retrieve or create target collection with parameterized directory support."""
+    target_dir = pathlib.Path(persist_dir or CHROMA_PERSIST_DIR).resolve()
     target_coll = collection_name or CHROMA_COLLECTION_NAME
 
     try:
@@ -146,7 +143,7 @@ def initialize_vector_store(
         )
         collection = client.get_or_create_collection(
             name=target_coll,
-            metadata={"hnsw:space": "cosine"},
+            metadata={"hnsw:space": "cosine", "prototype_version": "v1.0.0"},
         )
         return collection
     except Exception as exc:

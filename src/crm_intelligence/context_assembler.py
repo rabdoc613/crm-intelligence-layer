@@ -1,6 +1,6 @@
 """Hybrid Relational SQL and Semantic Context Assembler.
 
-CRM Intelligence Layer — Phase H2
+CRM Intelligence Layer — Wave 2 Remediation (SPEC-20261217-WAVE2-REV1)
 """
 
 from __future__ import annotations
@@ -22,8 +22,12 @@ from src.crm_intelligence.schemas import (
 )
 from src.crm_intelligence.vector_store import query_semantic_chunks
 
-__version__ = "1.1.0"
-__canonical__ = True
+# ── VERSION METADATA ──────────────────────────────────────────
+__version__: str = "1.2.0"
+__last_modified__: str = "2026-12-17"
+__canonical__: bool = True
+__spec_version__: str = "SPEC-20261217-WAVE2-REV1"
+# ─────────────────────────────────────────────────────────────
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
 
@@ -32,12 +36,15 @@ def fetch_structured_context(
     duckdb_conn: duckdb.DuckDBPyConnection,
     account_id: str,
 ) -> StructuredAccountContext:
-    """Retrieve deterministic relational facts for an account ID from DuckDB."""
+    """Retrieve deterministic relational facts for an account ID from DuckDB, projecting country."""
+    if duckdb_conn is None:
+        raise InvalidInputError("Connection handle cannot be None.")
+
     if not account_id or not account_id.strip():
         raise InvalidInputError("account_id must be a non-empty string.")
 
     try:
-        # 1. Base account query
+        # 1. Base account query (projecting country for DEF-004)
         account_row = duckdb_conn.execute(
             """
             SELECT 
@@ -47,6 +54,7 @@ def fetch_structured_context(
                 phone,
                 billing_address,
                 industry,
+                country,
                 source_system
             FROM accounts
             WHERE account_id = ?
@@ -64,6 +72,7 @@ def fetch_structured_context(
             phone,
             billing_address,
             industry,
+            country,
             source_system,
         ) = account_row
 
@@ -107,6 +116,7 @@ def fetch_structured_context(
             phone=str(phone) if phone else None,
             billing_address=str(billing_address) if billing_address else None,
             industry=str(industry) if industry else None,
+            billing_country=str(country).strip() if country else None,
             source_system=str(source_system),
             ticket_count=ticket_count,
             contact_email_domains=email_domains,
