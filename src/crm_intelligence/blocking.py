@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import urllib.parse
 import jellyfish
-from src.crm_intelligence.schemas import NormalizedAccount
+from .schemas import NormalizedAccount
 
 # ── VERSION METADATA ──────────────────────────────────────────
 __version__: str = "1.2.1"
