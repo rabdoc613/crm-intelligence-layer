@@ -119,8 +119,12 @@ def test_eval_metric_fixture_parity():
     with open(fixture_path, "r", encoding="utf-8") as f:
         fixtures = json.load(f)
 
-    assert len(fixtures) >= 5
-    for item in fixtures:
+    eval_001_fixtures = [
+        item for item in fixtures if item.get("fixture_id", "").startswith("FIX-EVAL-001")
+    ]
+    assert len(eval_001_fixtures) >= 5
+
+    for item in eval_001_fixtures:
         preds = item["input"]["predictions"]
         eval_items = []
         for p in preds:

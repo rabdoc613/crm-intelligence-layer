@@ -113,5 +113,59 @@
       "brier_score": 0.0330,
       "status": "PASS"
     }
+  },
+  {
+    "fixture_id": "FIX-EVAL-002-A",
+    "stage": "evaluation_metrics",
+    "spec_version": "SPEC-20261217-WAVE4-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "golden_count": 2,
+      "predictions_count": 2,
+      "all_correct": true,
+      "has_ambiguous": true
+    },
+    "expected_output": {
+      "overall_accuracy": 1.0,
+      "ambiguous_accuracy": 1.0,
+      "auto_pass_precision": 1.0,
+      "auto_reject_precision": null,
+      "brier_score": 0.0
+    }
+  },
+  {
+    "fixture_id": "FIX-EVAL-002-B",
+    "stage": "evaluation_metrics",
+    "spec_version": "SPEC-20261217-WAVE4-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "golden_count": 2,
+      "predictions_count": 1,
+      "missing_prediction": true
+    },
+    "expected_output": {
+      "exception_raised": "EvaluationError"
+    }
+  },
+  {
+    "fixture_id": "FIX-EVAL-002-C",
+    "stage": "evaluation_metrics",
+    "spec_version": "SPEC-20261217-WAVE4-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "golden_count": 2,
+      "predictions_count": 2,
+      "has_ambiguous": false
+    },
+    "expected_output": {
+      "ambiguous_accuracy": null,
+      "rendered_ambiguous_text": "N/A"
+    }
   }
 ]
