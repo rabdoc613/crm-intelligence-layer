@@ -237,3 +237,7 @@ CANDIDATE_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "candidate_schema.sql"
 ADJUDICATION_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "adjudication_schema.sql"
 GOVERNANCE_SQL_PATH: Final[pathlib.Path] = SQL_DIR / "governance_schema.sql"
 DUCKDB_PATH: Final[pathlib.Path] = _SETTINGS.DUCKDB_PATH
+
+# Legacy / Preflight Aliases for Remote Compatibility
+OLLAMA_GENERATION_MODEL: Final[str] = OLLAMA_MODEL
+OLLAMA_EMBEDDING_MODEL: Final[str] = OLLAMA_EMBED_MODEL

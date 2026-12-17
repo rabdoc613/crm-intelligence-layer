@@ -91,6 +91,11 @@ audit/*
 hitl/*
 !hitl/.gitkeep
 
+# Evaluation result artifacts (reconciled from origin/main)
+eval/results/*.json
+eval/results/*.csv
+!eval/results/.gitkeep
+
 # Logs & Telemetry
 *.log
 logs/
