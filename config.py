@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from crm_error_core import ConfigurationError
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.10.0"
+__version__: str = "1.10.1"
 __last_modified__: str = "2026-12-16"
 __canonical__: bool = True
 __spec_version__: str = "SPEC-20261216-H4-REV1"
@@ -32,7 +32,7 @@ class Settings(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
-    # Local Ollama Daemon & Model Configuration (Canonicalized per D2)
+    # Local Ollama Daemon & Canonical Model Configuration (D2)
     OLLAMA_HOST: str = Field(default="http://localhost:11434")
     OLLAMA_MODEL: str = Field(default="llama3.2:3b", min_length=1)
     OLLAMA_EMBED_MODEL: str = Field(default="nomic-embed-text", min_length=1)
@@ -59,16 +59,8 @@ class Settings(BaseModel):
         default="crm_unstructured_v1",
         description="ChromaDB collection identifier for CRM text embeddings",
     )
-    EMBEDDING_MODEL_NAME: str = Field(
-        default="nomic-embed-text",
-        description="Ollama embedding model name alias",
-    )
 
     # Hop 2 Local LLM Adjudication Parameters
-    ADJUDICATION_MODEL_NAME: str = Field(
-        default="llama3.2:3b",
-        description="Primary Ollama model for LLM duplicate adjudication alias",
-    )
     ADJUDICATION_TEMPERATURE: float = Field(
         default=0.1,
         ge=0.0,
@@ -149,21 +141,18 @@ class Settings(BaseModel):
     @model_validator(mode="after")
     def validate_cascade_and_weights(self) -> Settings:
         """Enforce cascade ordering, blocking consistency, and normalized weights."""
-        # 1. Cascade threshold invariant: 0.0 <= AUTO_REJECT_CEILING < AUTO_PASS_FLOOR <= 1.0
         if self.AUTO_REJECT_CEILING >= self.AUTO_PASS_FLOOR:
             raise ValueError(
                 f"AUTO_REJECT_CEILING ({self.AUTO_REJECT_CEILING}) must be strictly less than "
                 f"AUTO_PASS_FLOOR ({self.AUTO_PASS_FLOOR})"
             )
 
-        # 2. Blocking vs auto-reject invariant: BLOCKING_MIN_COMPOSITE_SCORE >= AUTO_REJECT_CEILING
         if self.BLOCKING_MIN_COMPOSITE_SCORE < self.AUTO_REJECT_CEILING:
             raise ValueError(
                 f"BLOCKING_MIN_COMPOSITE_SCORE ({self.BLOCKING_MIN_COMPOSITE_SCORE}) must be >= "
                 f"AUTO_REJECT_CEILING ({self.AUTO_REJECT_CEILING})"
             )
 
-        # 3. Normalized feature weights invariant (sum == 1.0 within tolerance)
         weights_sum = self.JARO_WINKLER_WEIGHT + self.LEVENSHTEIN_WEIGHT + self.EXACT_DOMAIN_BONUS
         if abs(weights_sum - 1.0) > _WEIGHT_SUM_TOLERANCE:
             raise ValueError(f"Hop 1 feature weights must sum to 1.0 (got {weights_sum:.4f})")
@@ -195,12 +184,6 @@ EMBEDDINGS_ENDPOINT: Final[str] = f"{OLLAMA_BASE_URL}/api/embeddings"
 # Canonical Model Designations (D2)
 OLLAMA_MODEL: Final[str] = _SETTINGS.OLLAMA_MODEL
 OLLAMA_EMBED_MODEL: Final[str] = _SETTINGS.OLLAMA_EMBED_MODEL
-
-# Backwards-Compatible Model Aliases
-OLLAMA_GENERATION_MODEL: Final[str] = _SETTINGS.OLLAMA_MODEL
-OLLAMA_EMBEDDING_MODEL: Final[str] = _SETTINGS.OLLAMA_EMBED_MODEL
-ADJUDICATION_MODEL_NAME: Final[str] = _SETTINGS.ADJUDICATION_MODEL_NAME
-EMBEDDING_MODEL_NAME: Final[str] = _SETTINGS.EMBEDDING_MODEL_NAME
 REQUEST_TIMEOUT_SECONDS: Final[int] = _SETTINGS.REQUEST_TIMEOUT_SECONDS
 
 # Hop 1 Scoring Weights
