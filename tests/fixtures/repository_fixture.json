@@ -1,0 +1,81 @@
+[
+  {
+    "fixture_id": "FIX-REPO-001-A",
+    "stage": "repository_persistence",
+    "spec_version": "SPEC-20261217-WAVE1-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "pair_count": 3,
+      "dry_run": false
+    },
+    "expected_output": {
+      "persisted_rows": 3,
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-REPO-001-B",
+    "stage": "repository_persistence",
+    "spec_version": "SPEC-20261217-WAVE1-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "pair_count": 3,
+      "dry_run": true
+    },
+    "expected_output": {
+      "persisted_rows": 0,
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-REPO-001-C",
+    "stage": "repository_persistence",
+    "spec_version": "SPEC-20261217-WAVE1-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "pair_count": 0,
+      "dry_run": false
+    },
+    "expected_output": {
+      "persisted_rows": 0,
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-REPO-001-D",
+    "stage": "repository_persistence",
+    "spec_version": "SPEC-20261217-WAVE1-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "db_mode": "read_only",
+      "attempted_action": "CREATE TABLE test (id INT)"
+    },
+    "expected_output": {
+      "exception_raised": "DatabaseError",
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-REPO-001-E",
+    "stage": "repository_persistence",
+    "spec_version": "SPEC-20261217-WAVE1-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "schema_runs": 2
+    },
+    "expected_output": {
+      "idempotent_success": true,
+      "status": "PASS"
+    }
+  }
+]
