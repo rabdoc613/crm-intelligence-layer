@@ -1,0 +1,117 @@
+[
+  {
+    "fixture_id": "FIX-EVAL-001-A",
+    "stage": "evaluation_harness",
+    "spec_version": "SPEC-20261217-H5-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "total_pairs": 5,
+      "predictions": [
+        {"confidence": 0.95, "predicted": "MERGE", "ground_truth": "MERGE"},
+        {"confidence": 0.85, "predicted": "DISTINCT", "ground_truth": "DISTINCT"},
+        {"confidence": 0.70, "predicted": "MERGE", "ground_truth": "DISTINCT"},
+        {"confidence": 0.90, "predicted": "DISTINCT", "ground_truth": "DISTINCT"},
+        {"confidence": 0.60, "predicted": "NEEDS_HUMAN", "ground_truth": "NEEDS_HUMAN"}
+      ]
+    },
+    "expected_output": {
+      "overall_accuracy": 0.80,
+      "brier_score": 0.1550,
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-EVAL-001-B",
+    "stage": "evaluation_harness",
+    "spec_version": "SPEC-20261217-H5-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "total_pairs": 5,
+      "predictions": [
+        {"confidence": 1.0, "predicted": "MERGE", "ground_truth": "MERGE"},
+        {"confidence": 1.0, "predicted": "DISTINCT", "ground_truth": "DISTINCT"},
+        {"confidence": 1.0, "predicted": "MERGE", "ground_truth": "MERGE"},
+        {"confidence": 1.0, "predicted": "DISTINCT", "ground_truth": "DISTINCT"},
+        {"confidence": 1.0, "predicted": "MERGE", "ground_truth": "MERGE"}
+      ]
+    },
+    "expected_output": {
+      "overall_accuracy": 1.00,
+      "brier_score": 0.0000,
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-EVAL-001-C",
+    "stage": "evaluation_harness",
+    "spec_version": "SPEC-20261217-H5-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "total_pairs": 5,
+      "predictions": [
+        {"confidence": 1.0, "predicted": "MERGE", "ground_truth": "DISTINCT"},
+        {"confidence": 1.0, "predicted": "DISTINCT", "ground_truth": "MERGE"},
+        {"confidence": 1.0, "predicted": "MERGE", "ground_truth": "DISTINCT"},
+        {"confidence": 1.0, "predicted": "DISTINCT", "ground_truth": "MERGE"},
+        {"confidence": 1.0, "predicted": "MERGE", "ground_truth": "DISTINCT"}
+      ]
+    },
+    "expected_output": {
+      "overall_accuracy": 0.00,
+      "brier_score": 1.0000,
+      "status": "FAIL"
+    }
+  },
+  {
+    "fixture_id": "FIX-EVAL-001-D",
+    "stage": "evaluation_harness",
+    "spec_version": "SPEC-20261217-H5-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "total_pairs": 5,
+      "predictions": [
+        {"confidence": 0.50, "predicted": "MERGE", "ground_truth": "MERGE"},
+        {"confidence": 0.50, "predicted": "DISTINCT", "ground_truth": "DISTINCT"},
+        {"confidence": 0.50, "predicted": "MERGE", "ground_truth": "DISTINCT"},
+        {"confidence": 0.50, "predicted": "DISTINCT", "ground_truth": "MERGE"},
+        {"confidence": 0.50, "predicted": "NEEDS_HUMAN", "ground_truth": "NEEDS_HUMAN"}
+      ]
+    },
+    "expected_output": {
+      "overall_accuracy": 0.60,
+      "brier_score": 0.2500,
+      "status": "FAIL"
+    }
+  },
+  {
+    "fixture_id": "FIX-EVAL-001-E",
+    "stage": "evaluation_harness",
+    "spec_version": "SPEC-20261217-H5-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "total_pairs": 5,
+      "predictions": [
+        {"confidence": 0.90, "predicted": "MERGE", "ground_truth": "MERGE"},
+        {"confidence": 0.80, "predicted": "DISTINCT", "ground_truth": "DISTINCT"},
+        {"confidence": 0.85, "predicted": "MERGE", "ground_truth": "MERGE"},
+        {"confidence": 0.95, "predicted": "DISTINCT", "ground_truth": "DISTINCT"},
+        {"confidence": 0.70, "predicted": "MERGE", "ground_truth": "MERGE"}
+      ]
+    },
+    "expected_output": {
+      "overall_accuracy": 1.00,
+      "brier_score": 0.0330,
+      "status": "PASS"
+    }
+  }
+]
