@@ -2,7 +2,6 @@
 
 import pathlib
 
-from config import SYNTHETIC_DIR
 from src.crm_intelligence.generators.generate_crm_data import generate_synthetic_data
 
 
