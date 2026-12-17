@@ -16,14 +16,7 @@ def test_estate(tmp_path: pathlib.Path) -> tuple[duckdb.DuckDBPyConnection, path
     data_dir = tmp_path / "synthetic"
     db_file = tmp_path / "test.duckdb"
     conn = get_db_connection(db_file)
-    generate_synthetic_data(num_accounts=5, seed=42)
-    # Copy from generated to tmp_path
-    from config import SYNTHETIC_DIR
-    data_dir.mkdir(parents=True, exist_ok=True)
-    for fname in ["accounts.csv", "tickets.csv", "subscriptions.csv"]:
-        src = SYNTHETIC_DIR / fname
-        dst = data_dir / fname
-        dst.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    generate_synthetic_data(num_accounts=5, output_dir=data_dir, seed=42)
     return conn, data_dir
 
 
