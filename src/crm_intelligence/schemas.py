@@ -1,6 +1,6 @@
 """Immutable Data Envelopes and Schemas for CRM Intelligence Layer.
 
-CRM Intelligence Layer — Reconciled Phase H0, H1, H2, H3 & H4 Schemas.
+CRM Intelligence Layer — Reconciled Phase H0, H1, H2, H3, H4 & H5 Schemas.
 """
 
 from __future__ import annotations
@@ -10,10 +10,10 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.8.0"
-__last_modified__: str = "2026-12-16"
+__version__: str = "1.9.0"
+__last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4-REV1"
+__spec_version__: str = "SPEC-20261217-H5-REV1"
 # ─────────────────────────────────────────────────────────────
 
 # ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
@@ -267,7 +267,7 @@ class HitlQueueItem:
     rationale: str
 
 
-# ── Phase H4 Orchestration & Evaluation Schemas (IFC-001) ────────────────────
+# ── Phase H4 & H5 Orchestration & Evaluation Schemas (IFC-001) ───────────────
 @dataclass(frozen=True)
 class PipelineRunSummary:
     """Immutable envelope summarizing an end-to-end orchestration execution."""
@@ -281,6 +281,20 @@ class PipelineRunSummary:
     total_rejected_validation: int
     total_execution_ms: int
     audit_entries_written: int
+
+
+@dataclass(frozen=True)
+class GoldenSetRecord:
+    """Immutable ground-truth candidate record from golden dataset (Spec §3.1)."""
+
+    candidate_pair_id: str
+    source_account_id: str
+    target_account_id: str
+    ground_truth_decision: str  # 'MERGE' | 'DISTINCT' | 'NEEDS_HUMAN'
+    ground_truth_confidence: float  # [0.0, 1.0]
+    pair_difficulty: str = "MEDIUM"  # 'EASY' | 'MEDIUM' | 'HARD'
+    expected_dominant_signal: str = "domain"
+    rationale_note: str = ""
 
 
 @dataclass(frozen=True)
