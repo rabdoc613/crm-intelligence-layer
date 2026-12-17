@@ -10,7 +10,7 @@
 
 ### DEBT-001 (DEF-009 / D-07): Hop 1 Address Similarity Levenshtein Proxy
 - **Original Spec Requirement:** Token-based Jaccard set similarity over parsed street address components (`RySD_CRMIntelligenceLayer_Spec_2026-12-03.md` §3.4).
-- **Current Implementation:** Character-level Levenshtein edit distance ratio over normalized address strings (`src/crm_intelligence/scoring.py`).
+- **Current Implementation:** Character-level Levenshtein edit distance ratio over normalized account names (`src/crm_intelligence/candidate_pipeline.py:167` passed as `addr_sim` into `compute_composite_score`).
 - **Architectural Ruling (ADR-H4-006):** Retained as technical debt for Phase H1–H4 prototype. Recalibrating composite scoring weights and address tokenization is formally deferred to Phase H5 to prevent breaking locked candidate blocking baselines.
 
 ### DEBT-002 (DEF-010 / D-06): Hop 2 Vector Store Incremental Re-Embedding Invalidation
@@ -25,5 +25,5 @@
 | Invariant | Status | Governing Gate | Description |
 |---|---|---|---|
 | DEF-008 | CLOSED | Wave 4 | compute_evaluation_metrics guards missing predictions and returns None for empty bands. |
-| DEF-009 | TRACKED | Wave 4 | Levenshtein address proxy ratified as debt; calibration deferred to Phase H5. |
+| DEF-009 | TRACKED | Wave 4 | Levenshtein account name proxy ratified as debt; calibration deferred to Phase H5. |
 | DEF-010 | TRACKED | Wave 4 | Vector store incremental chunk pruning ratified as debt; deferred to Phase H5. |

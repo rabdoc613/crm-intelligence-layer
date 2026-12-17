@@ -1,6 +1,6 @@
 """Integration and Seam Tests for Hop 3 Governance Pipeline (SC-005).
 
-CRM Intelligence Layer — Wave 3 Remediation (SPEC-20261217-WAVE3-REV1)
+CRM Intelligence Layer — Wave 5 Hotfix (SPEC-20261217-WAVE5-HOTFIX-REV1).
 """
 
 from __future__ import annotations
@@ -331,6 +331,59 @@ def test_governance_pipeline_hitl_queued_on_policy(
     assert row is not None
     assert row[0] == "active"
     assert hitl_file.exists()
+
+
+def test_governance_pipeline_prevents_merge_chains_in_batch(
+    test_db: duckdb.DuckDBPyConnection,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Submitting overlapping pairs (A,B) and (B,C) in one batch must prevent merge chains (Criterion 6)."""
+    audit_file = tmp_path / "audit.jsonl"
+    hitl_file = tmp_path / "pending_queue.jsonl"
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
+
+    # Seed third account and second overlapping decision (ACC-002 -> ACC-003)
+    test_db.execute("""
+        INSERT INTO accounts (account_id, name, domain, country, source_system)
+        VALUES ('ACC-003', 'Acme Ltd', 'acme.com', 'US', 'Billing');
+
+        INSERT INTO candidate_pairs (pair_id, source_account_id, target_account_id, block_type, composite_score)
+        VALUES ('PAIR-002', 'ACC-002', 'ACC-003', 'phonetic_domain', 0.92);
+
+        INSERT INTO adjudication_decisions (
+            decision_id, candidate_pair_id, source_account_id, target_account_id,
+            decision, confidence, rationale, referenced_entities, dominant_signal,
+            model_version, prompt_version, retrieval_latency_ms, inference_latency_ms,
+            input_tokens, output_tokens
+        ) VALUES (
+            'DEC-002', 'PAIR-002', 'ACC-002', 'ACC-003',
+            'MERGE', 0.91, 'Overlap with second account',
+            '["ACC-002", "ACC-003"]', 'domain', 'llama3.2:3b', 'v1.0.0', 10, 45, 120, 45
+        );
+    """)
+
+    entries = execute_governance_pipeline(test_db)
+    assert len(entries) == 2
+
+    # First merge (ACC-001 <- ACC-002) commits cleanly
+    assert entries[0].candidate_pair_id == "PAIR-001"
+    assert entries[0].final_disposition == "COMMITTED"
+    assert entries[0].action_type == "MERGE"
+
+    # Second merge (ACC-002 <- ACC-003) is blocked because ACC-002 is now merged
+    assert entries[1].candidate_pair_id == "PAIR-002"
+    assert entries[1].final_disposition == "HITL_QUEUED"
+    assert entries[1].action_type == "NO_OP"
+    assert entries[1].hitl_queue_reason == "LIFECYCLE_CONFLICT"
+
+    # Verify DB state: ACC-003 remains ACTIVE and is NOT merged into ACC-002
+    acc2 = test_db.execute("SELECT account_status, merged_into_account_id FROM accounts WHERE account_id = 'ACC-002';").fetchone()
+    assert acc2 == ("merged", "ACC-001")
+
+    acc3 = test_db.execute("SELECT account_status, merged_into_account_id FROM accounts WHERE account_id = 'ACC-003';").fetchone()
+    assert acc3 == ("active", None)
 
 
 class _FaultInjectingConnection:

@@ -1,6 +1,6 @@
 """Hop 3 Governance Pipeline Coordinator & Governed Transaction Engine.
 
-CRM Intelligence Layer — Wave 3 Remediation (SPEC-20261217-WAVE3-REV1)
+CRM Intelligence Layer — Wave 5 Hotfix (SPEC-20261217-WAVE5-HOTFIX-REV1).
 """
 
 from __future__ import annotations
@@ -36,15 +36,15 @@ from src.crm_intelligence.schemas import (
 )
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "2.0.0"
+__version__: str = "2.1.0"
 __last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261217-WAVE3-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE5-HOTFIX-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger = logging.getLogger(__name__)
 
-_WRAPPER_CHARS: str = "[](){}\'\" "
+_WRAPPER_CHARS: str = "[](){}'\" "
 
 
 def _parse_referenced_entities(raw: object) -> tuple[str, ...]:
@@ -202,51 +202,50 @@ def commit_governance_actions(
     validation: ValidationResult,
     dry_run: bool = False,
 ) -> AuditLogEntry:
-    """Execute transactional soft-merges in DuckDB and write append-only audit and HITL logs strictly post-commit."""
+    """Execute transactional soft-merges in DuckDB with in-transaction lifecycle checks."""
     if duckdb_conn is None:
         raise InvalidInputError("duckdb_conn cannot be None")
 
     audit_id = f"aud_{decision.candidate_pair_id}_{int(time.time() * 1000)}"
     timestamp_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-    entry = AuditLogEntry(
-        audit_log_id=audit_id,
-        timestamp=timestamp_iso,
-        candidate_pair_id=decision.candidate_pair_id,
-        source_account_id=decision.source_account_id,
-        target_account_id=decision.target_account_id,
-        final_disposition=disposition,
-        action_type=action_type,
-        decision=decision.decision,
-        confidence=float(decision.confidence),
-        dominant_signal=decision.dominant_signal,
-        hitl_queue_reason=hitl_reason,
-        schema_passed=validation.schema_passed,
-        factuality_passed=validation.factuality_passed,
-        policy_passed=validation.policy_passed,
-        reversibility_passed=validation.reversibility_passed,
-        model_version=decision.model_version,
-        prompt_version=decision.prompt_version,
-        execution_latency_ms=0,
-    )
-
-    if disposition == "HITL_QUEUED" and not dry_run:
-        hitl_item = HitlQueueItem(
-            queue_id=f"HITL-{uuid.uuid4().hex[:12].upper()}",
-            candidate_pair_id=decision.candidate_pair_id,
-            queued_at=timestamp_iso,
-            queue_reason=hitl_reason or "UNKNOWN",
-            source_account_id=decision.source_account_id,
-            target_account_id=decision.target_account_id,
-            recommended_decision=decision.decision,
-            confidence=float(decision.confidence),
-            rationale=decision.rationale,
-        )
-        enqueue_hitl_ticket(hitl_item)
+    final_disp = disposition
+    final_act = action_type
+    final_reason = hitl_reason
 
     if not dry_run:
         try:
             duckdb_conn.execute("BEGIN TRANSACTION")
+
+            # State Guard (Criterion 6): Verify both accounts are active before committing merge
+            if final_disp == "COMMITTED" and final_act == "MERGE":
+                status_rows = duckdb_conn.execute(
+                    "SELECT account_id, account_status FROM accounts WHERE account_id IN (?, ?)",
+                    [decision.source_account_id, decision.target_account_id],
+                ).fetchall()
+                status_map = {row[0]: row[1] for row in status_rows}
+                src_status = status_map.get(decision.source_account_id)
+                tgt_status = status_map.get(decision.target_account_id)
+
+                if src_status != "active" or tgt_status != "active":
+                    final_disp = "HITL_QUEUED"
+                    final_act = "NO_OP"
+                    final_reason = "LIFECYCLE_CONFLICT"
+
+            if final_disp == "HITL_QUEUED":
+                hitl_item = HitlQueueItem(
+                    queue_id=f"HITL-{uuid.uuid4().hex[:12].upper()}",
+                    candidate_pair_id=decision.candidate_pair_id,
+                    queued_at=timestamp_iso,
+                    queue_reason=final_reason or "UNKNOWN",
+                    source_account_id=decision.source_account_id,
+                    target_account_id=decision.target_account_id,
+                    recommended_decision=decision.decision,
+                    confidence=float(decision.confidence),
+                    rationale=decision.rationale,
+                )
+                enqueue_hitl_ticket(hitl_item)
+
             duckdb_conn.execute(
                 """
                 INSERT INTO governance_audit_log (
@@ -270,9 +269,9 @@ def commit_governance_actions(
                     decision.candidate_pair_id,
                     decision.source_account_id,
                     decision.target_account_id,
-                    disposition,
-                    action_type,
-                    hitl_reason,
+                    final_disp,
+                    final_act,
+                    final_reason,
                     validation.schema_passed,
                     validation.factuality_passed,
                     validation.policy_passed,
@@ -280,7 +279,8 @@ def commit_governance_actions(
                     0,
                 ],
             )
-            if disposition == "COMMITTED" and action_type == "MERGE":
+
+            if final_disp == "COMMITTED" and final_act == "MERGE":
                 duckdb_conn.execute(
                     """
                     UPDATE accounts
@@ -288,10 +288,12 @@ def commit_governance_actions(
                         merged_into_account_id = ?,
                         merged_at = CURRENT_TIMESTAMP,
                         merged_audit_log_id = ?
-                    WHERE account_id = ?;
+                    WHERE account_id = ?
+                      AND account_status = 'active';
                     """,
                     [decision.source_account_id, audit_id, decision.target_account_id],
                 )
+
             duckdb_conn.execute("COMMIT")
         except Exception as exc:
             try:
@@ -301,8 +303,50 @@ def commit_governance_actions(
             logger.error("Governance transaction failed for pair %s: %s", decision.candidate_pair_id, exc)
             raise DatabaseError(f"Database soft-merge failed: {exc}") from exc
 
+        entry = AuditLogEntry(
+            audit_log_id=audit_id,
+            timestamp=timestamp_iso,
+            candidate_pair_id=decision.candidate_pair_id,
+            source_account_id=decision.source_account_id,
+            target_account_id=decision.target_account_id,
+            final_disposition=final_disp,
+            action_type=final_act,
+            decision=decision.decision,
+            confidence=float(decision.confidence),
+            dominant_signal=decision.dominant_signal,
+            hitl_queue_reason=final_reason,
+            schema_passed=validation.schema_passed,
+            factuality_passed=validation.factuality_passed,
+            policy_passed=validation.policy_passed,
+            reversibility_passed=validation.reversibility_passed,
+            model_version=decision.model_version,
+            prompt_version=decision.prompt_version,
+            execution_latency_ms=0,
+        )
+
         # Step 3: Append audit log strictly post-commit
         write_audit_log_entry(entry)
+    else:
+        entry = AuditLogEntry(
+            audit_log_id=audit_id,
+            timestamp=timestamp_iso,
+            candidate_pair_id=decision.candidate_pair_id,
+            source_account_id=decision.source_account_id,
+            target_account_id=decision.target_account_id,
+            final_disposition=final_disp,
+            action_type=final_act,
+            decision=decision.decision,
+            confidence=float(decision.confidence),
+            dominant_signal=decision.dominant_signal,
+            hitl_queue_reason=final_reason,
+            schema_passed=validation.schema_passed,
+            factuality_passed=validation.factuality_passed,
+            policy_passed=validation.policy_passed,
+            reversibility_passed=validation.reversibility_passed,
+            model_version=decision.model_version,
+            prompt_version=decision.prompt_version,
+            execution_latency_ms=0,
+        )
 
     return entry
 
