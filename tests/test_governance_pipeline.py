@@ -148,7 +148,7 @@ def test_evaluate_decision_gates_clean_pass() -> None:
     )
     src_ctx = StructuredAccountContext(
         account_id="ACC-001",
-        account_name="Acme",
+        name="Acme",
         domain="acme.com",
         phone=None,
         billing_address=None,
@@ -162,7 +162,7 @@ def test_evaluate_decision_gates_clean_pass() -> None:
     )
     tgt_ctx = StructuredAccountContext(
         account_id="ACC-002",
-        account_name="Acme Corp",
+        name="Acme Corp",
         domain="acme.com",
         phone=None,
         billing_address=None,
@@ -280,6 +280,61 @@ def test_governance_pipeline_atomic_soft_merge(
     assert not hitl_file.exists()
 
 
+def test_governance_pipeline_distinct_decision(
+    test_db: duckdb.DuckDBPyConnection,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A DISTINCT decision commits cleanly with action_type='DISTINCT' and no soft-merge."""
+    audit_file = tmp_path / "audit.jsonl"
+    hitl_file = tmp_path / "pending_queue.jsonl"
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
+
+    test_db.execute("UPDATE adjudication_decisions SET decision = 'DISTINCT', dominant_signal = 'name' WHERE decision_id = 'DEC-001';")
+
+    entries = execute_governance_pipeline(test_db)
+    assert len(entries) == 1
+    assert entries[0].final_disposition == "COMMITTED"
+    assert entries[0].action_type == "DISTINCT"
+
+    row = test_db.execute(
+        "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
+    ).fetchone()
+    assert row is not None
+    assert row[0] == "active"
+
+
+def test_governance_pipeline_hitl_queued_on_policy(
+    test_db: duckdb.DuckDBPyConnection,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A high-ARR decision routes to HITL queue without modifying account status."""
+    audit_file = tmp_path / "audit.jsonl"
+    hitl_file = tmp_path / "pending_queue.jsonl"
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
+
+    test_db.execute("""
+        INSERT INTO subscriptions (subscription_id, account_id, plan_tier, mrr_cents, status)
+        VALUES ('SUB-HIGH', 'ACC-001', 'enterprise', 2500000, 'active');
+    """)
+
+    entries = execute_governance_pipeline(test_db)
+    assert len(entries) == 1
+    assert entries[0].final_disposition == "HITL_QUEUED"
+    assert entries[0].hitl_queue_reason == "POLICY_HIGH_ARR"
+    assert entries[0].action_type == "NO_OP"
+
+    row = test_db.execute(
+        "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
+    ).fetchone()
+    assert row is not None
+    assert row[0] == "active"
+    assert hitl_file.exists()
+
+
 class _FaultInjectingConnection:
     def __init__(self, real: duckdb.DuckDBPyConnection) -> None:
         self._real = real
@@ -361,7 +416,7 @@ def test_governance_fixture_execution_parity(
             )
             src_ctx = StructuredAccountContext(
                 account_id="ACC-001",
-                account_name="A1",
+                name="A1",
                 domain="a.com",
                 phone=None,
                 billing_address=None,
@@ -375,7 +430,7 @@ def test_governance_fixture_execution_parity(
             )
             tgt_ctx = StructuredAccountContext(
                 account_id="ACC-002",
-                account_name="A2",
+                name="A2",
                 domain="a.com",
                 phone=None,
                 billing_address=None,
@@ -397,3 +452,28 @@ def test_governance_fixture_execution_parity(
             assert action == exp["action_type"]
             if "hitl_queue_reason" in exp:
                 assert reason == exp["hitl_queue_reason"]
+
+
+def test_reexport_resolution_hop3() -> None:
+    import src.crm_intelligence as pkg
+
+    expected_symbols = [
+        "GovernanceError",
+        "FactualityError",
+        "PolicyViolationError",
+        "ValidationResult",
+        "AuditLogEntry",
+        "HitlQueueItem",
+        "verify_entity_provenance",
+        "evaluate_policy_rules",
+        "check_action_reversibility",
+        "write_audit_log_entry",
+        "enqueue_hitl_ticket",
+        "evaluate_decision_gates",
+        "resolve_disposition",
+        "commit_governance_actions",
+        "execute_governance_pipeline",
+    ]
+    for sym in expected_symbols:
+        assert hasattr(pkg, sym)
+        assert sym in pkg.__all__
