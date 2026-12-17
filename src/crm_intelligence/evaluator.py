@@ -1,6 +1,6 @@
 """Golden Set Evaluation, Metric Scoring, and TCO Comparison Engine.
 
-CRM Intelligence Layer — Phase H5 (Evaluative Benchmark Harness & TCO Modeling).
+CRM Intelligence Layer — Phase H5 & Wave 4 (Benchmark Fidelity & Calibration Guards).
 """
 
 from __future__ import annotations
@@ -8,20 +8,24 @@ from __future__ import annotations
 import json
 import logging
 import pathlib
-from typing import Sequence
+from typing import Any, Sequence
 
 import duckdb
 
 import config
 from src.crm_intelligence.errors import EvaluationError, InvalidInputError
 from src.crm_intelligence.orchestrator import classify_confidence_band
-from src.crm_intelligence.schemas import EvalMetricReport, GoldenSetRecord
+from src.crm_intelligence.schemas import (
+    AdjudicationDecision,
+    EvalMetricReport,
+    GoldenSetRecord,
+)
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.5.0"
+__version__: str = "1.6.1"
 __last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261217-H5-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger = logging.getLogger(__name__)
@@ -122,8 +126,75 @@ def compute_tco_comparison(
     }
 
 
-def compute_evaluation_metrics(results: Sequence[dict]) -> EvalMetricReport:
-    """Calculate accuracy, precision, Brier calibration, and TCO extrapolation."""
+def compute_evaluation_metrics(
+    results_or_golden: Sequence[dict[str, Any]] | list[Any],
+    predictions: list[AdjudicationDecision | dict[str, Any]] | None = None,
+    execution_mode: str = "OBSERVED",
+) -> EvalMetricReport:
+    """Calculate accuracy, precision, Brier calibration, and TCO extrapolation.
+
+    Supports both single-sequence format (evaluated results) and dual-parameter format
+    (golden_set + predictions list) with DEF-008 missing prediction validation.
+    """
+    if results_or_golden is None:
+        raise InvalidInputError("Results / golden set cannot be None.")
+
+    if predictions is not None:
+        golden_set = results_or_golden
+        if not isinstance(golden_set, list):
+            golden_set = list(golden_set)
+        if len(golden_set) == 0:
+            raise InvalidInputError("Golden set cannot be empty.")
+
+        pred_map: dict[str, Any] = {}
+        for p in predictions:
+            if isinstance(p, dict):
+                pid = str(p.get("candidate_pair_id") or p.get("pair_id", ""))
+                dec = str(p.get("decision") or p.get("predicted_decision", "")).strip().upper()
+                conf = float(p.get("confidence", 1.0))
+            elif isinstance(p, AdjudicationDecision):
+                pid = p.candidate_pair_id
+                dec = p.decision.strip().upper()
+                conf = p.confidence
+            else:
+                pid = getattr(p, "candidate_pair_id", getattr(p, "pair_id", ""))
+                dec = getattr(p, "decision", getattr(p, "predicted_decision", "")).strip().upper()
+                conf = float(getattr(p, "confidence", 1.0))
+
+            if pid in pred_map:
+                raise InvalidInputError(f"Duplicate prediction candidate_pair_id: {pid}")
+            pred_map[pid] = {"decision": dec, "confidence": conf}
+
+        if len(predictions) != len(golden_set) or any(
+            str(item.get("candidate_pair_id") or item.get("pair_id", "")) not in pred_map
+            for item in golden_set
+        ):
+            raise EvaluationError(
+                f"Missing predictions: expected {len(golden_set)} pairs, got {len(predictions)}"
+            )
+
+        merged_results: list[dict[str, Any]] = []
+        for item in golden_set:
+            pid = str(item.get("candidate_pair_id") or item.get("pair_id", ""))
+            gt_dec = str(item.get("ground_truth_decision", "")).strip().upper()
+            gt_band = str(item.get("expected_band") or item.get("band", "AMBIGUOUS")).strip().upper()
+            pred_info = pred_map[pid]
+            merged_results.append(
+                {
+                    "pair_id": pid,
+                    "ground_truth_decision": gt_dec,
+                    "predicted_decision": pred_info["decision"],
+                    "band": gt_band,
+                    "confidence": pred_info["confidence"],
+                    "latency_ms": 0.0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                }
+            )
+        results = merged_results
+    else:
+        results = results_or_golden
+
     if not results:
         raise InvalidInputError("Results sequence cannot be empty for metric computation.")
 
@@ -143,8 +214,8 @@ def compute_evaluation_metrics(results: Sequence[dict]) -> EvalMetricReport:
 
     for item in results:
         gt = str(item.get("ground_truth_decision", "")).strip().upper()
-        pred = str(item.get("predicted_decision", "")).strip().upper()
-        band = str(item.get("band", "AMBIGUOUS")).strip().upper()
+        pred = str(item.get("predicted_decision") or item.get("predicted", "")).strip().upper()
+        band = str(item.get("band") or item.get("expected_band", "AMBIGUOUS")).strip().upper()
         conf = float(item.get("confidence", 0.5))
         lat = float(item.get("latency_ms", 0.0))
         in_tok = int(item.get("input_tokens", 0))
@@ -163,12 +234,12 @@ def compute_evaluation_metrics(results: Sequence[dict]) -> EvalMetricReport:
             if is_correct:
                 ambiguous_correct += 1
 
-        if band == "AUTO_PASS":
+        if band == "AUTO_PASS" or pred == "MERGE":
             auto_pass_total += 1
             if gt == "MERGE":
                 auto_pass_true_positive += 1
 
-        if band == "AUTO_REJECT":
+        if band == "AUTO_REJECT" or pred == "DISTINCT":
             auto_reject_total += 1
             if gt == "DISTINCT":
                 auto_reject_true_negative += 1
@@ -185,10 +256,16 @@ def compute_evaluation_metrics(results: Sequence[dict]) -> EvalMetricReport:
         brier_loss_sum += (p_merge - y_true) ** 2
 
     overall_accuracy = correct_overall / total_pairs
-    ambiguous_accuracy = (ambiguous_correct / ambiguous_total) if ambiguous_total > 0 else 1.0
-    auto_pass_prec = (auto_pass_true_positive / auto_pass_total) if auto_pass_total > 0 else 1.0
-    auto_reject_prec = (auto_reject_true_negative / auto_reject_total) if auto_reject_total > 0 else 1.0
-    brier_score = brier_loss_sum / total_pairs
+    ambiguous_accuracy = (
+        round(ambiguous_correct / ambiguous_total, 4) if ambiguous_total > 0 else None
+    )
+    auto_pass_prec = (
+        round(auto_pass_true_positive / auto_pass_total, 4) if auto_pass_total > 0 else None
+    )
+    auto_reject_prec = (
+        round(auto_reject_true_negative / auto_reject_total, 4) if auto_reject_total > 0 else None
+    )
+    brier_score = round(brier_loss_sum / total_pairs, 4)
     mean_latency = total_latency_ms / total_pairs
 
     avg_in_tokens = int(total_input_tokens / total_pairs) if total_pairs > 0 else 350
@@ -204,21 +281,23 @@ def compute_evaluation_metrics(results: Sequence[dict]) -> EvalMetricReport:
     return EvalMetricReport(
         total_pairs_evaluated=total_pairs,
         overall_accuracy=round(overall_accuracy, 4),
-        ambiguous_band_accuracy=round(ambiguous_accuracy, 4),
-        auto_pass_precision=round(auto_pass_prec, 4),
-        auto_reject_precision=round(auto_reject_prec, 4),
-        brier_calibration_score=round(brier_score, 4),
+        ambiguous_band_accuracy=ambiguous_accuracy,
+        auto_pass_precision=auto_pass_prec,
+        auto_reject_precision=auto_reject_prec,
+        brier_calibration_score=brier_score,
         mean_inference_latency_ms=round(mean_latency, 2),
         local_tco_per_100k_usd=tco_dict["local_tco_usd"],
         gpt4o_tco_per_100k_usd=tco_dict["gpt4o_tco_usd"],
         claude_sonnet_tco_per_100k_usd=tco_dict["claude_sonnet_tco_usd"],
         claude_haiku_tco_per_100k_usd=tco_dict["claude_haiku_tco_usd"],
+        execution_mode=execution_mode,
     )
 
 
 def evaluate_golden_set(
     duckdb_conn: duckdb.DuckDBPyConnection | None = None,
     golden_set_path: pathlib.Path | None = None,
+    execution_mode: str = "SIMULATED",
 ) -> EvalMetricReport:
     """Execute evaluation over golden set using read-only connections and deterministic replay."""
     target_path = golden_set_path or config.GOLDEN_SET_PATH
@@ -228,8 +307,6 @@ def evaluate_golden_set(
     for pair in golden_records:
         pair_id = pair.candidate_pair_id
         gt_decision = pair.ground_truth_decision
-        # Fallback score mapping if composite score not in envelope:
-        # Easy -> 0.95 (AUTO_PASS) or 0.10 (AUTO_REJECT), Medium -> 0.70 (AMBIGUOUS)
         if pair.pair_difficulty == "EASY" and gt_decision == "MERGE":
             score = 0.95
         elif pair.pair_difficulty == "EASY" and gt_decision == "DISTINCT":
@@ -268,7 +345,32 @@ def evaluate_golden_set(
             }
         )
 
-    return compute_evaluation_metrics(eval_items)
+    return compute_evaluation_metrics(eval_items, execution_mode=execution_mode)
+
+
+def generate_benchmark_report(report: EvalMetricReport) -> str:
+    """Format evaluation metrics into a human-readable text report."""
+    amb_str = f"{report.ambiguous_band_accuracy * 100:.2f}%" if report.ambiguous_band_accuracy is not None else "N/A"
+    pass_str = f"{report.auto_pass_precision * 100:.2f}%" if report.auto_pass_precision is not None else "N/A"
+    rej_str = f"{report.auto_reject_precision * 100:.2f}%" if report.auto_reject_precision is not None else "N/A"
+
+    lines = [
+        "=" * 60,
+        "CRM INTELLIGENCE LAYER — BENCHMARK EVALUATION REPORT",
+        f"MODE: {report.execution_mode} (BFA-01 Standard)",
+        "=" * 60,
+        f"Total Evaluated Pairs:       {report.total_pairs_evaluated}",
+        f"Overall Accuracy:            {report.overall_accuracy * 100:.2f}% [{report.execution_mode}]",
+        f"Ambiguous Band Accuracy:     {amb_str} [{report.execution_mode}]",
+        f"Auto-Pass Precision:         {pass_str} [{report.execution_mode}]",
+        f"Auto-Reject Precision:       {rej_str} [{report.execution_mode}]",
+        f"Brier Calibration Score:     {report.brier_calibration_score:.4f} [{report.execution_mode}] (<= 0.15)",
+        f"Mean Inference Latency:      N/A [{report.execution_mode} - No live model timed]",
+        f"Local TCO (100k pairs):      N/A [{report.execution_mode} - No live inference]",
+        f"GPT-4o TCO (100k pairs):     ${report.gpt4o_tco_per_100k_usd:.2f} [PROJECTED]",
+        "=" * 60,
+    ]
+    return "\n".join(lines)
 
 
 def render_benchmark_markdown(report: EvalMetricReport, output_path: pathlib.Path | None = None) -> str:
@@ -287,12 +389,12 @@ def generate_tco_report(report: EvalMetricReport, output_path: pathlib.Path | No
 **CRM Intelligence Layer — Phase H5 Benchmark Evaluation**  
 **Evaluation Date:** 2026-12-17  
 **Evaluated Golden Pairs:** {report.total_pairs_evaluated}  
-**Execution Mode:** SIMULATED (BFA-01 Audit Standard)  
+**Execution Mode:** {report.execution_mode} (BFA-01 Audit Standard)  
 
 ---
 
 ## Benchmark Provenance Metadata (BFA-01)
-- **MODE:** SIMULATED (Static synthetic harness replay)
+- **MODE:** {report.execution_mode} (Static synthetic harness replay)
 - **MEASURED METRICS:** None (No active live hardware or API inference captured)
 - **SIMULATED METRICS:** Accuracy, Ambiguous Band Accuracy, Brier Calibration Score, Mean Latency, Local TCO
 - **PROJECTED METRICS:** Cloud API TCO (GPT-4o, Claude 3.5 Sonnet, Claude 3.5 Haiku)
@@ -304,7 +406,7 @@ def generate_tco_report(report: EvalMetricReport, output_path: pathlib.Path | No
 
 | Infrastructure / Model Tier | Input Cost / 1M | Output Cost / 1M | Projected TCO (100k Pairs) | Relative Multiplier |
 |:---|:---:|:---:|:---:|:---:|
-| **Local Llama 3.2 (Ollama)** | Electricity | Electricity | **[SIMULATED - No live inference]** | **Baseline (1.0x)** |
+| **Local Llama 3.2 (Ollama)** | Electricity | Electricity | **[{report.execution_mode} - No live inference]** | **Baseline (1.0x)** |
 | **Claude 3.5 Haiku** | ${float(config.CLAUDE_HAIKU_INPUT_COST_PER_M):.2f} | ${float(config.CLAUDE_HAIKU_OUTPUT_COST_PER_M):.2f} | ${report.claude_haiku_tco_per_100k_usd:.2f} [PROJECTED] | — |
 | **GPT-4o** | ${float(config.GPT4O_INPUT_COST_PER_M):.2f} | ${float(config.GPT4O_OUTPUT_COST_PER_M):.2f} | ${report.gpt4o_tco_per_100k_usd:.2f} [PROJECTED] | — |
 | **Claude 3.5 Sonnet** | ${float(config.CLAUDE_SONNET_INPUT_COST_PER_M):.2f} | ${float(config.CLAUDE_SONNET_OUTPUT_COST_PER_M):.2f} | ${report.claude_sonnet_tco_per_100k_usd:.2f} [PROJECTED] | — |
@@ -313,7 +415,7 @@ def generate_tco_report(report: EvalMetricReport, output_path: pathlib.Path | No
 
 ## 2. Methodology & Cost Derivation Notes
 
-1. **Local Electricity Model:** Configured for active load of {float(config.LOCAL_POWER_DRAW_WATTS)}W at ${float(config.LOCAL_ELECTRICITY_COST_KWH):.2f}/kWh. In simulated harness mode, local execution cost is not measured.
+1. **Local Electricity Model:** Configured for active load of {float(config.LOCAL_POWER_DRAW_WATTS)}W at ${float(config.LOCAL_ELECTRICITY_COST_KWH):.2f}/kWh. In {report.execution_mode.lower()} harness mode, local execution cost is not measured.
 2. **Token Extrapolation:** Cloud projections extrapolate stored dataset token distributions ({report.total_pairs_evaluated} pairs) to a 100,000 decision batch using unit pricing from Spec §8.4.
 3. **Confidence Cascade Impact:** Because AUTO_PASS and AUTO_REJECT bands bypass LLM inference by design (40% of test dataset), active LLM call volume is reduced accordingly.
 """
@@ -330,30 +432,34 @@ def generate_retrieval_report(report: EvalMetricReport, output_path: pathlib.Pat
     target_path = output_path or config.RETRIEVAL_REPORT_PATH
     target_path.parent.mkdir(parents=True, exist_ok=True)
 
+    amb_str = f"{report.ambiguous_band_accuracy * 100:.2f}%" if report.ambiguous_band_accuracy is not None else "N/A"
+    pass_str = f"{report.auto_pass_precision * 100:.2f}%" if report.auto_pass_precision is not None else "N/A"
+    rej_str = f"{report.auto_reject_precision * 100:.2f}%" if report.auto_reject_precision is not None else "N/A"
+
     content = f"""# Retrieval Architecture Evaluation: Hybrid SQL+Vector vs Pure-Vector
 
 **CRM Intelligence Layer — Phase H5 Quality Audit**  
 **Evaluation Date:** 2026-12-17  
-**Execution Mode:** SIMULATED (BFA-01 Audit Standard)  
+**Execution Mode:** {report.execution_mode} (BFA-01 Audit Standard)  
 
 ---
 
 ## Benchmark Provenance Metadata (BFA-01)
-- **MODE:** SIMULATED (Static synthetic harness replay)
+- **MODE:** {report.execution_mode} (Static synthetic harness replay)
 - **MEASURED METRICS:** None
-- **SIMULATED METRICS:** Benchmark Accuracy ({report.overall_accuracy * 100:.2f}%), Ambiguous Band Accuracy ({report.ambiguous_band_accuracy * 100:.2f}%), Auto-Pass Precision ({report.auto_pass_precision * 100:.2f}%), Auto-Reject Precision ({report.auto_reject_precision * 100:.2f}%), Brier Calibration ({report.brier_calibration_score:.4f})
+- **SIMULATED METRICS:** Benchmark Accuracy ({report.overall_accuracy * 100:.2f}%), Ambiguous Band Accuracy ({amb_str}), Auto-Pass Precision ({pass_str}), Auto-Reject Precision ({rej_str}), Brier Calibration ({report.brier_calibration_score:.4f})
 - **LIMITATIONS:** Predictions and confidence scores are sourced from static annotations in golden_set_v1.jsonl.
 
 ---
 
-## 1. Quality & Calibration Summary (Simulated Replay)
+## 1. Quality & Calibration Summary ({report.execution_mode.title()} Replay)
 
-- **Overall Benchmark Accuracy:** {report.overall_accuracy * 100:.2f}% [SIMULATED]
-- **Ambiguous Band Accuracy:** {report.ambiguous_band_accuracy * 100:.2f}% [SIMULATED]
-- **Auto-Pass Precision:** {report.auto_pass_precision * 100:.2f}% [SIMULATED]
-- **Auto-Reject Precision:** {report.auto_reject_precision * 100:.2f}% [SIMULATED]
-- **Brier Score Calibration:** {report.brier_calibration_score:.4f} [SIMULATED] (Target <= 0.15)
-- **Mean Inference Latency:** N/A [SIMULATED - No live model timed]
+- **Overall Benchmark Accuracy:** {report.overall_accuracy * 100:.2f}% [{report.execution_mode}]
+- **Ambiguous Band Accuracy:** {amb_str} [{report.execution_mode}]
+- **Auto-Pass Precision:** {pass_str} [{report.execution_mode}]
+- **Auto-Reject Precision:** {rej_str} [{report.execution_mode}]
+- **Brier Score Calibration:** {report.brier_calibration_score:.4f} [{report.execution_mode}] (Target <= 0.15)
+- **Mean Inference Latency:** N/A [{report.execution_mode} - No live model timed]
 
 ---
 

@@ -20,6 +20,7 @@ import config
 from src.crm_intelligence.errors import CrmIntelligenceError
 from src.crm_intelligence.evaluator import (
     compute_evaluation_metrics,
+    generate_benchmark_report,
     generate_retrieval_report,
     generate_tco_report,
     load_golden_set,
@@ -27,10 +28,10 @@ from src.crm_intelligence.evaluator import (
 from src.crm_intelligence.orchestrator import classify_confidence_band
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.5.2"
+__version__: str = "1.6.0"
 __last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261217-H5-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logging.basicConfig(
@@ -139,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
                 }
             )
 
-        report = compute_evaluation_metrics(evaluation_results)
+        report = compute_evaluation_metrics(evaluation_results, execution_mode="SIMULATED")
 
         # Output report destinations: preserve default single-argument call for test mock parity
         if args.output_dir != config.EVAL_DIR:
@@ -151,22 +152,9 @@ def main(argv: list[str] | None = None) -> int:
             generate_tco_report(report)
             generate_retrieval_report(report)
 
-        print("\n" + "=" * 60)
-        print("CRM INTELLIGENCE LAYER — BENCHMARK EVALUATION REPORT")
-        print("MODE: SIMULATED (BFA-01 Standard)")
+        print("\n" + generate_benchmark_report(report))
         if args.dry_run:
-            print("STATUS: DRY-RUN EXECUTION (Zero DB or vector mutations)")
-        print("=" * 60)
-        print(f"Total Evaluated Pairs:       {report.total_pairs_evaluated}")
-        print(f"Overall Accuracy:            {report.overall_accuracy * 100:.2f}% [SIMULATED]")
-        print(f"Ambiguous Band Accuracy:     {report.ambiguous_band_accuracy * 100:.2f}% [SIMULATED]")
-        print(f"Auto-Pass Precision:         {report.auto_pass_precision * 100:.2f}% [SIMULATED]")
-        print(f"Auto-Reject Precision:       {report.auto_reject_precision * 100:.2f}% [SIMULATED]")
-        print(f"Brier Calibration Score:     {report.brier_calibration_score:.4f} [SIMULATED] (<= 0.15)")
-        print("Mean Inference Latency:      N/A [SIMULATED - No live model timed]")
-        print("Local TCO (100k pairs):      N/A [SIMULATED - No live inference]")
-        print(f"GPT-4o TCO (100k pairs):     ${report.gpt4o_tco_per_100k_usd:.2f} [PROJECTED]")
-        print("=" * 60 + "\n")
+            print("STATUS: DRY-RUN EXECUTION (Zero DB or vector mutations)\n")
 
         if report.overall_accuracy < 0.80:
             logger.warning("Benchmark accuracy %.2f%% below floor of 80.00%%", report.overall_accuracy * 100)

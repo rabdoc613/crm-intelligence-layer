@@ -1,55 +1,29 @@
-# CRM Intelligence Layer — Architectural Decision Records & Specification Changes
+# Architectural Debt Register & Specification Variance Log
 
-**Document Version:** 1.2.0  
-**Last Updated:** 2026-12-16  
-**Governing Standard:** Studio Method Reference V1.2 / Python Coder V2.3  
-
----
-
-## 1. Process ID Registry (P2-7)
-
-| Process ID | Name | Definition & Governance Rule |
-|---|---|---|
-| **IFC-001** | Stage I/O Schema Immutability | Dataclass envelopes and database table definitions governing inter-hop communication are immutable once ratified. Output schemas must not add or remove fields without formal spec revision. |
-| **IFC-003** | CLI Entry Point Contract | The CLI interface (`main.py`), argument flags (`--dry-run`, `--min-score`, etc.), and process exit codes (0: Success, 1: Recoverable / Validation error, 2: Fatal error) are locked and immutable. |
-| **IFC-004** | Validator JSON Snapshot Fixture Contract | Evaluation golden sets and test fixtures must conform to structured schemas with $\ge 5$ records and standard envelope keys (`fixture_id`, `stage`, `synthetic`, `input`, `expected_output`). |
-| **FP-014** | Configuration Namespace & Cascade Drift | Enforces zero tolerance for decentralized default values, model name aliases drifting between layers, or cascade ordering inversions. All settings must be anchored in `config.py` with Pydantic v2 `@model_validator(mode="after")`. |
+**Document ID:** SPEC-CHANGES-V1  
+**Project:** CRM Intelligence Layer  
+**Last Updated:** 2026-12-17  
 
 ---
 
-## 2. Option A Remediation Audit Log (2026-12-16)
+## 1. Ratified Technical Debt Entries
 
-- **P1-2:** Preserved `config.BLOCKING_MIN_COMPOSITE_SCORE` ($0.65$) as default in `generate_candidate_pairs()`.
-- **P1-3:** Canonicalized Ollama settings strictly on `OLLAMA_MODEL` and `OLLAMA_EMBED_MODEL`, removing dead aliases from `Settings`.
-- **P1-4:** Promoted `DUCKDB_PATH` to Pydantic `Settings` field; validated 100% key parity with `.env.example`.
-- **P2-5:** Codified `@model_validator(mode="after")` on `Settings` for invariant checks (`0.0 <= AUTO_REJECT_CEILING < AUTO_PASS_FLOOR <= 1.0`, blocking threshold consistency, feature weight sum = 1.0).
-- **P2-6:** Applied 4-field Version Metadata Headers across all 9 submodules in `src/crm_intelligence/` and added `tests/unit/test_version_metadata.py`.
-- **P2-7:** Authored `docs/SPEC_CHANGES.md` reconciling historical ADRs and Studio process contracts.
+### DEBT-001 (DEF-009 / D-07): Hop 1 Address Similarity Levenshtein Proxy
+- **Original Spec Requirement:** Token-based Jaccard set similarity over parsed street address components (`RySD_CRMIntelligenceLayer_Spec_2026-12-03.md` §3.4).
+- **Current Implementation:** Character-level Levenshtein edit distance ratio over normalized address strings (`src/crm_intelligence/scoring.py`).
+- **Architectural Ruling (ADR-H4-006):** Retained as technical debt for Phase H1–H4 prototype. Recalibrating composite scoring weights and address tokenization is formally deferred to Phase H5 to prevent breaking locked candidate blocking baselines.
+
+### DEBT-002 (DEF-010 / D-06): Hop 2 Vector Store Incremental Re-Embedding Invalidation
+- **Original Spec Requirement:** Incremental synchronization and selective deletion/re-indexing of ticket and account chunks when parent records update.
+- **Current Implementation:** `populate_vector_store()` re-chunks and inserts batches without diff-based pruning.
+- **Architectural Ruling (ADR-H4-006):** Acceptable operational characteristic for <= 1,000 account prototypes. Differential vector invalidation and pruning is formally scheduled for Phase H5.
 
 ---
 
-## 3. Historical Architectural Decision Records (ADRs)
+## 2. Invariant & Quality Gate Registry
 
-### Change ID: ADR-H0-001 (Canonical Error Taxonomy)
-- **Module:** `src/crm_intelligence/errors.py`
-- **Rationale:** Establishes predictable exit codes (1=User/Config Error, 2=Fatal System Error) and eliminates broad string-based exception handling.
-
-### Change ID: ADR-H0-002 (Immutable Tuple Boundaries)
-- **Module:** `src/crm_intelligence/schemas.py`
-- **Rationale:** Converts list fields in `PreflightReport` to immutable tuples to prevent silent post-instantiation mutation across pipeline hops (FP-014).
-
-### Change ID: ADR-H0-003 (All-or-Nothing Multi-Table Ingestion)
-- **Module:** `src/crm_intelligence/ingest.py`
-- **Rationale:** Wraps ingestion across all CRM entities in a single DuckDB transaction, preventing orphaned account records if ticket/subscription files fail.
-
-### Change ID: ADR-H0-004 (Schema Column Alignment)
-- **Module:** `sql/schema.sql`
-- **Rationale:** Adds `billing_entity_name` to subscriptions schema to maintain parity with synthetic CRM generator output.
-
-### Change ID: ADR-H4-005 (Config Invariant Enforcement & Error Decoupling)
-- **Ruling Reference:** SRR-CFG-001 / SRR-CFG-002 (SPEC-20261216-H4-REV1)
-- **Modules:** `config.py`, `crm_error_core.py`, `src/crm_intelligence/errors.py`, `.env.example`
-- **Rationale:**
-  1. Enforces strict mathematical invariants in `config.py`: `AUTO_REJECT_CEILING < AUTO_PASS_FLOOR`, `BLOCKING_MIN_COMPOSITE_SCORE >= AUTO_REJECT_CEILING`, and feature weights sum to 1.0 (tolerance 1e-5).
-  2. Resolves circular import deadlock by relocating `CrmIntelligenceError` and `ConfigurationError` to root leaf module `crm_error_core.py`.
-  3. Establishes explicit `DUCKDB_PATH` setting and synchronizes all settings fields in `.env.example` backed by parity unit tests.
+| Invariant | Status | Governing Gate | Description |
+|---|---|---|---|
+| DEF-008 | CLOSED | Wave 4 | compute_evaluation_metrics guards missing predictions and returns None for empty bands. |
+| DEF-009 | TRACKED | Wave 4 | Levenshtein address proxy ratified as debt; calibration deferred to Phase H5. |
+| DEF-010 | TRACKED | Wave 4 | Vector store incremental chunk pruning ratified as debt; deferred to Phase H5. |

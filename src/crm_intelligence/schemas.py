@@ -10,10 +10,10 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.9.0"
+__version__: str = "1.10.0"
 __last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261217-H5-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE4-REV1"
 # ─────────────────────────────────────────────────────────────
 
 # ── JSON Schema Contract for Local LLM Adjudication (IFC-001) ───────────────
@@ -303,12 +303,28 @@ class EvalMetricReport:
 
     total_pairs_evaluated: int
     overall_accuracy: float  # [0.0, 1.0]
-    ambiguous_band_accuracy: float  # [0.0, 1.0]
-    auto_pass_precision: float  # [0.0, 1.0]
-    auto_reject_precision: float  # [0.0, 1.0]
-    brier_calibration_score: float  # Lower is better, [0.0, 1.0]
-    mean_inference_latency_ms: float
-    local_tco_per_100k_usd: float
-    gpt4o_tco_per_100k_usd: float
-    claude_sonnet_tco_per_100k_usd: float
-    claude_haiku_tco_per_100k_usd: float
+    ambiguous_band_accuracy: float | None = None  # [0.0, 1.0] or None if 0 ambiguous
+    auto_pass_precision: float | None = None  # [0.0, 1.0] or None if 0 auto_pass
+    auto_reject_precision: float | None = None  # [0.0, 1.0] or None if 0 auto_reject
+    brier_calibration_score: float = 0.0  # Lower is better, [0.0, 1.0]
+    mean_inference_latency_ms: float = 0.0
+    local_tco_per_100k_usd: float = 0.0
+    gpt4o_tco_per_100k_usd: float = 0.0
+    claude_sonnet_tco_per_100k_usd: float = 0.0
+    claude_haiku_tco_per_100k_usd: float = 0.0
+    execution_mode: str = "OBSERVED"
+
+    @property
+    def total_pairs(self) -> int:
+        """Alias for total_pairs_evaluated."""
+        return self.total_pairs_evaluated
+
+    @property
+    def ambiguous_accuracy(self) -> float | None:
+        """Alias for ambiguous_band_accuracy."""
+        return self.ambiguous_band_accuracy
+
+    @property
+    def brier_score(self) -> float:
+        """Alias for brier_calibration_score."""
+        return self.brier_calibration_score
