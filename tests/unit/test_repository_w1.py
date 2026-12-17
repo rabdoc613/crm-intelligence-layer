@@ -1,11 +1,12 @@
 """Wave 1 Central Repository & Persistence Unit Tests.
 
-CRM Intelligence Layer — Wave 1 Remediation (SPEC-20261217-WAVE1-REV1)
+CRM Intelligence Layer — Wave 1 & Wave 2 Remediation Hardening
 """
 
 from __future__ import annotations
 
 import pathlib
+from unittest.mock import MagicMock
 import pytest
 import duckdb
 
@@ -34,12 +35,10 @@ def test_get_db_connection_read_only_blocks_mutations(tmp_path: pathlib.Path) ->
     """Verify read_only=True connection rejects schema creation and writes."""
     db_file = tmp_path / "readonly_test.duckdb"
     
-    # Seed DB file first
     writer_conn = duckdb.connect(str(db_file))
     writer_conn.execute("CREATE TABLE baseline (id INT)")
     writer_conn.close()
 
-    # Open with read_only=True
     ro_conn = get_db_connection(db_file, read_only=True)
     with pytest.raises((duckdb.InvalidInputException, duckdb.Error, DatabaseError)):
         ro_conn.execute("CREATE TABLE write_fail (id INT)")
@@ -57,7 +56,6 @@ def test_initialize_database_schema_idempotency() -> None:
     """Verify topological schema manager runs multiple times without error."""
     conn = duckdb.connect(":memory:")
     initialize_database_schema(conn)
-    # Second execution must succeed idempotently
     initialize_database_schema(conn)
     
     tables = conn.execute("SHOW TABLES").fetchall()
@@ -82,7 +80,6 @@ def test_save_candidate_pairs_writes_rows() -> None:
     conn = duckdb.connect(":memory:")
     initialize_database_schema(conn)
 
-    # Seed accounts for FKs
     conn.execute(
         """
         INSERT INTO accounts (account_id, name, source_system)
@@ -135,6 +132,88 @@ def test_save_candidate_pairs_dry_run_zero_mutation() -> None:
     count = conn.execute("SELECT COUNT(*) FROM candidate_pairs").fetchone()[0]
     assert count == 0
     conn.close()
+
+
+def test_save_candidate_pairs_null_conn_raises_invalid_input() -> None:
+    """Verify line 41 branch guard: save with null connection raises InvalidInputError."""
+    pair = CandidatePair(
+        pair_id="P-NULL",
+        source_account_id="ACC-001",
+        target_account_id="ACC-002",
+        block_type="domain",
+        composite_score=0.90,
+        name_similarity=0.90,
+        address_similarity=0.90,
+        exact_domain_match=True,
+        exact_phone_match=True,
+    )
+    with pytest.raises(InvalidInputError, match="Connection handle cannot be None"):
+        save_candidate_pairs(None, [pair], dry_run=False)  # type: ignore[arg-type]
+
+
+def test_save_candidate_pairs_empty_list_returns_zero() -> None:
+    """Verify line 44 branch guard: empty pair list returns 0 immediately."""
+    conn = duckdb.connect(":memory:")
+    initialize_database_schema(conn)
+    assert save_candidate_pairs(conn, [], dry_run=False) == 0
+    conn.close()
+
+
+def test_save_candidate_pairs_rollback_on_db_error() -> None:
+    """Verify lines 85–90 error trap: SQL failure rolls back and raises DatabaseError."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
+    mock_cursor.execute.side_effect = RuntimeError("Disk full / SQL syntax error")
+
+    pair = CandidatePair(
+        pair_id="P-ERR",
+        source_account_id="ACC-001",
+        target_account_id="ACC-002",
+        block_type="domain",
+        composite_score=0.90,
+        name_similarity=0.90,
+        address_similarity=0.90,
+        exact_domain_match=True,
+        exact_phone_match=True,
+    )
+
+    with pytest.raises(DatabaseError, match="Failed to persist candidate pairs"):
+        save_candidate_pairs(mock_conn, [pair], dry_run=False)
+
+    mock_conn.execute.assert_called_with("ROLLBACK")
+
+
+def test_fetch_candidate_pairs_null_conn_raises_invalid_input() -> None:
+    """Verify line 113 branch guard: fetch with null connection raises InvalidInputError."""
+    with pytest.raises(InvalidInputError, match="Connection handle cannot be None"):
+        fetch_candidate_pairs(None, min_score=0.0, max_score=1.0)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("min_score", "max_score"),
+    [
+        (-0.1, 0.9),
+        (0.2, 1.1),
+        (0.8, 0.5),
+    ],
+)
+def test_fetch_candidate_pairs_invalid_bounds_raises_invalid_input(
+    min_score: float, max_score: float
+) -> None:
+    """Verify line 116 branch guard: invalid min/max score bounds raise InvalidInputError."""
+    conn = duckdb.connect(":memory:")
+    with pytest.raises(InvalidInputError, match="Invalid score bounds"):
+        fetch_candidate_pairs(conn, min_score=min_score, max_score=max_score)
+    conn.close()
+
+
+def test_fetch_candidate_pairs_db_error_wrapped() -> None:
+    """Verify lines 158–161 error trap: fetch failure wrapped in DatabaseError."""
+    mock_conn = MagicMock()
+    mock_conn.execute.side_effect = RuntimeError("Table locked")
+    with pytest.raises(DatabaseError, match="Failed to fetch candidate pairs from database"):
+        fetch_candidate_pairs(mock_conn, min_score=0.0, max_score=1.0)
 
 
 def test_fetch_candidate_pairs_filtering() -> None:

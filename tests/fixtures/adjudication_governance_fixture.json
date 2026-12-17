@@ -1,0 +1,83 @@
+[
+  {
+    "fixture_id": "FIX-ADJ-001-A",
+    "stage": "context_assembly",
+    "spec_version": "SPEC-20261217-WAVE2-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "account_id": "ACC-0001",
+      "db_country": "US"
+    },
+    "expected_output": {
+      "billing_country": "US",
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-ADJ-001-B",
+    "stage": "policy_gate",
+    "spec_version": "SPEC-20261217-WAVE2-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "source_country": "US",
+      "target_country": "CA",
+      "decision": "MERGE"
+    },
+    "expected_output": {
+      "policy_passed": false,
+      "hitl_reason": "POLICY_CROSS_REGION",
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-ADJ-001-C",
+    "stage": "factuality_probe",
+    "spec_version": "SPEC-20261217-WAVE2-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "valid_entities": ["ACC-0001", "ACC-0002"],
+      "referenced_entities": ["ACC-0001", "ACC-9999_HALLUCINATED"]
+    },
+    "expected_output": {
+      "factuality_passed": false,
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-ADJ-001-D",
+    "stage": "vector_store_isolation",
+    "spec_version": "SPEC-20261217-WAVE2-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "use_tmp_path": true
+    },
+    "expected_output": {
+      "default_dir_mutated": false,
+      "status": "PASS"
+    }
+  },
+  {
+    "fixture_id": "FIX-ADJ-001-E",
+    "stage": "repository_hardening",
+    "spec_version": "SPEC-20261217-WAVE2-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "test_target": "candidates.py",
+      "target_coverage_min": 0.95
+    },
+    "expected_output": {
+      "branch_coverage_met": true,
+      "status": "PASS"
+    }
+  }
+]

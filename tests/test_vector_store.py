@@ -10,6 +10,7 @@ import duckdb
 import pytest
 import requests
 
+from config import CHROMA_PERSIST_DIR
 from src.crm_intelligence import vector_store as vs
 from src.crm_intelligence.errors import ServiceUnavailableError, VectorStoreError
 from src.crm_intelligence.vector_store import (
@@ -69,7 +70,7 @@ def test_generate_embedding_retry_exhaustion(
     with pytest.raises(ServiceUnavailableError, match="unreachable"):
         generate_embedding("sample text")
     assert mock_post.call_count == 3
-    assert mock_sleep.call_count == 2  # backoff between attempts, not after the last
+    assert mock_sleep.call_count == 2
 
 
 @patch("requests.post")
@@ -91,6 +92,14 @@ def test_initialize_vector_store_temp(tmp_path: pathlib.Path) -> None:
     coll = initialize_vector_store(persist_dir=tmp_path / "chroma", collection_name="test_coll")
     assert coll is not None
     assert coll.name == "test_coll"
+
+
+def test_initialize_vector_store_isolated_via_tmp_path(tmp_path: pathlib.Path) -> None:
+    custom_dir = tmp_path / "hermetic_chroma"
+    coll = initialize_vector_store(persist_dir=custom_dir, collection_name="hermetic_coll")
+    assert coll.name == "hermetic_coll"
+    assert custom_dir.exists()
+    assert (custom_dir / "chroma.sqlite3").exists() or any(custom_dir.iterdir())
 
 
 # ── populate_vector_store (real in-memory DuckDB, mocked embeddings) ─────────
@@ -119,7 +128,7 @@ def test_populate_indexes_ticket_descriptions_only(
     collection = MagicMock()
     total = populate_vector_store(ticket_db, collection)
 
-    assert total == 2  # blank description and NULL account_id are excluded
+    assert total == 2
     kwargs: dict[str, Any] = collection.upsert.call_args.kwargs
     assert kwargs["ids"] == ["ticket_T1_0", "ticket_T2_0"]
     assert kwargs["metadatas"][0]["account_id"] == "A1"

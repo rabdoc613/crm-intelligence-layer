@@ -21,7 +21,7 @@ def mock_duckdb() -> duckdb.DuckDBPyConnection:
         """
         CREATE TABLE accounts (
             account_id VARCHAR, name VARCHAR, domain VARCHAR, phone VARCHAR,
-            billing_address VARCHAR, industry VARCHAR, source_system VARCHAR
+            billing_address VARCHAR, industry VARCHAR, country VARCHAR, source_system VARCHAR
         );
         CREATE TABLE tickets (
             ticket_id VARCHAR, account_id VARCHAR, description VARCHAR, contact_email VARCHAR
@@ -32,10 +32,13 @@ def mock_duckdb() -> duckdb.DuckDBPyConnection:
         """
     )
     conn.execute(
-        "INSERT INTO accounts VALUES ('ACC-1', 'Acme Corp', 'acme.com', '555-0100', '123 Main St', 'SaaS', 'Salesforce')"
+        "INSERT INTO accounts VALUES ('ACC-1', 'Acme Corp', 'acme.com', '555-0100', '123 Main St', 'SaaS', 'US', 'Salesforce')"
     )
     conn.execute(
-        "INSERT INTO accounts VALUES ('ACC-2', 'Acme Inc', 'acme.com', '555-0100', '123 Main St', 'SaaS', 'HubSpot')"
+        "INSERT INTO accounts VALUES ('ACC-2', 'Acme Inc', 'acme.com', '555-0100', '123 Main St', 'SaaS', 'CA', 'HubSpot')"
+    )
+    conn.execute(
+        "INSERT INTO accounts VALUES ('ACC-3', 'Acme NullCountry', 'acme.com', '555-0100', '123 Main St', 'SaaS', NULL, 'HubSpot')"
     )
     conn.execute(
         "INSERT INTO tickets VALUES ('TCK-1', 'ACC-1', 'Login failure', 'user@acme.com')"
@@ -53,6 +56,22 @@ def test_fetch_structured_context_success(mock_duckdb: duckdb.DuckDBPyConnection
     assert ctx.ticket_count == 1
     assert ctx.contact_email_domains == ("acme.com",)
     assert ctx.active_mrr_usd == pytest.approx(1250.00)
+    assert ctx.billing_country == "US"
+
+
+def test_fetch_structured_context_projects_country(mock_duckdb: duckdb.DuckDBPyConnection) -> None:
+    ctx = fetch_structured_context(mock_duckdb, "ACC-2")
+    assert ctx.billing_country == "CA"
+
+
+def test_fetch_structured_context_null_country_handles_gracefully(mock_duckdb: duckdb.DuckDBPyConnection) -> None:
+    ctx = fetch_structured_context(mock_duckdb, "ACC-3")
+    assert ctx.billing_country is None
+
+
+def test_fetch_structured_context_null_conn_raises() -> None:
+    with pytest.raises(InvalidInputError, match="Connection handle cannot be None"):
+        fetch_structured_context(None, "ACC-1")  # type: ignore[arg-type]
 
 
 def test_fetch_structured_context_missing_account_raises(mock_duckdb: duckdb.DuckDBPyConnection) -> None:
@@ -89,5 +108,7 @@ def test_assemble_hybrid_context_with_chunks(mock_duckdb: duckdb.DuckDBPyConnect
     assert payload.candidate_pair_id == "PAIR-001"
     assert payload.source_account.name == "Acme Corp"
     assert payload.target_account.name == "Acme Inc"
+    assert payload.source_account.billing_country == "US"
+    assert payload.target_account.billing_country == "CA"
     assert len(payload.retrieved_chunks) == 1
     assert payload.retrieved_chunks[0].chunk_id == "chk-1"

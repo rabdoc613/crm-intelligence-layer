@@ -34,6 +34,14 @@ def test_policy_gate_clean_pass() -> None:
     assert reason is None
 
 
+def test_policy_gate_passes_on_same_region() -> None:
+    src = _make_context("ACC-001", active_mrr=1000.0, country="US")
+    tgt = _make_context("ACC-002", active_mrr=1000.0, country="US")
+    passed, reason = evaluate_policy_rules(src, tgt, "MERGE", 0.95)
+    assert passed is True
+    assert reason is None
+
+
 def test_policy_gate_high_arr_override() -> None:
     src = _make_context("ACC-001", active_mrr=22000.0, country="US")  # ARR = 264k
     tgt = _make_context("ACC-002", active_mrr=100.0, country="US")
@@ -45,6 +53,14 @@ def test_policy_gate_high_arr_override() -> None:
 def test_policy_gate_cross_region_override() -> None:
     src = _make_context("ACC-001", active_mrr=1000.0, country="US")
     tgt = _make_context("ACC-002", active_mrr=1000.0, country="UK")
+    passed, reason = evaluate_policy_rules(src, tgt, "MERGE", 0.95)
+    assert passed is False
+    assert reason == "POLICY_CROSS_REGION"
+
+
+def test_policy_gate_triggers_on_cross_region() -> None:
+    src = _make_context("ACC-001", active_mrr=1000.0, country="US")
+    tgt = _make_context("ACC-002", active_mrr=1000.0, country="CA")
     passed, reason = evaluate_policy_rules(src, tgt, "MERGE", 0.95)
     assert passed is False
     assert reason == "POLICY_CROSS_REGION"

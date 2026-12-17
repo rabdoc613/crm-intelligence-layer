@@ -19,6 +19,7 @@ from src.crm_intelligence.adjudicator import (
 from src.crm_intelligence.errors import (
     AdjudicationError,
     ConfigurationError,
+    InvalidInputError,
     ServiceUnavailableError,
 )
 from src.crm_intelligence.schemas import (
@@ -44,6 +45,7 @@ def sample_context() -> HybridContextPayload:
         ticket_count=3,
         contact_email_domains=("acme.com",),
         active_mrr_usd=1200.0,
+        billing_country="US",
     )
     tgt = StructuredAccountContext(
         account_id="ACC-002",
@@ -56,6 +58,7 @@ def sample_context() -> HybridContextPayload:
         ticket_count=1,
         contact_email_domains=("acme.com",),
         active_mrr_usd=0.0,
+        billing_country="US",
     )
     chunk = TextChunk(
         chunk_id="chk-1",
@@ -157,7 +160,7 @@ def test_validate_rejects_extra_keys() -> None:
         validate_adjudication_response(_valid_llm_json(extra="x"), {"ACC-001"})
 
 
-def test_validate_warns_but_passes_on_unknown_entity(
+def test_validate_warns_and_preserves_raw_unknown_entity(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     payload = _valid_llm_json(referenced_entities=["ACC-001", "stranger.com"])
@@ -165,6 +168,7 @@ def test_validate_warns_but_passes_on_unknown_entity(
         result = validate_adjudication_response(payload, {"ACC-001", "ACC-002"})
     assert result["decision"] == "MERGE"
     assert "stranger.com" in caplog.text
+    assert result["referenced_entities"] == ["ACC-001", "stranger.com"]
 
 
 # ── adjudicate_candidate_pair: success path ──────────────────────────────────
@@ -200,25 +204,19 @@ def test_adjudicate_sends_deterministic_options(
 
 
 @patch(POST)
-def test_adjudicate_filters_unknown_referenced_entities(
+def test_adjudicate_emits_raw_hallucinated_entities(
     mock_post: MagicMock, sample_context: HybridContextPayload
 ) -> None:
     mock_post.return_value = _ollama_response(
-        json.dumps(_valid_llm_json(referenced_entities=["ACC-001", "acme.com"]))
+        json.dumps(_valid_llm_json(referenced_entities=["ACC-001", "ACC-9999_INVENTED"]))
     )
     d = adjudicate_candidate_pair(sample_context)
-    assert d.referenced_entities == ("ACC-001",)
+    assert d.referenced_entities == ("ACC-001", "ACC-9999_INVENTED")
 
 
-@patch(POST)
-def test_adjudicate_all_entities_invalid_falls_back_to_pair_ids(
-    mock_post: MagicMock, sample_context: HybridContextPayload
-) -> None:
-    mock_post.return_value = _ollama_response(
-        json.dumps(_valid_llm_json(referenced_entities=["x.com", "y.com"]))
-    )
-    d = adjudicate_candidate_pair(sample_context)
-    assert set(d.referenced_entities) == {"ACC-001", "ACC-002"}
+def test_adjudicate_null_context_raises_invalid_input() -> None:
+    with pytest.raises(InvalidInputError, match="Context payload cannot be None"):
+        adjudicate_candidate_pair(None)  # type: ignore[arg-type]
 
 
 # ── adjudicate_candidate_pair: safe-fallback path ────────────────────────────
