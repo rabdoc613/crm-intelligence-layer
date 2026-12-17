@@ -1,0 +1,106 @@
+[
+  {
+    "fixture_id": "FIX-GOV-001-A",
+    "stage": "governance_evaluation",
+    "spec_version": "SPEC-20261217-WAVE3-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "decision": "MERGE",
+      "confidence": 0.95,
+      "referenced_entities": ["ACC-001", "ACC-002"],
+      "source_country": "US",
+      "target_country": "US",
+      "source_tickets": 5,
+      "target_tickets": 10
+    },
+    "expected_output": {
+      "factuality_passed": true,
+      "policy_passed": true,
+      "reversibility_passed": true,
+      "final_disposition": "COMMITTED",
+      "action_type": "MERGE"
+    }
+  },
+  {
+    "fixture_id": "FIX-GOV-001-B",
+    "stage": "governance_evaluation",
+    "spec_version": "SPEC-20261217-WAVE3-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "decision": "MERGE",
+      "confidence": 0.95,
+      "referenced_entities": ["ACC-001", "ACC-999_HALLUCINATED"],
+      "source_country": "US",
+      "target_country": "US",
+      "source_tickets": 5,
+      "target_tickets": 10
+    },
+    "expected_output": {
+      "factuality_passed": false,
+      "final_disposition": "HITL_QUEUED",
+      "action_type": "NO_OP",
+      "hitl_queue_reason": "FACTUALITY_FAIL"
+    }
+  },
+  {
+    "fixture_id": "FIX-GOV-001-C",
+    "stage": "governance_evaluation",
+    "spec_version": "SPEC-20261217-WAVE3-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "decision": "MERGE",
+      "confidence": 0.95,
+      "referenced_entities": ["ACC-001", "ACC-002"],
+      "source_country": "US",
+      "target_country": "CA",
+      "source_tickets": 5,
+      "target_tickets": 10
+    },
+    "expected_output": {
+      "policy_passed": false,
+      "final_disposition": "HITL_QUEUED",
+      "action_type": "NO_OP",
+      "hitl_queue_reason": "POLICY_CROSS_REGION"
+    }
+  },
+  {
+    "fixture_id": "FIX-GOV-001-D",
+    "stage": "governance_commit_transaction",
+    "spec_version": "SPEC-20261217-WAVE3-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "inject_db_error": true,
+      "disposition": "COMMITTED",
+      "action_type": "MERGE"
+    },
+    "expected_output": {
+      "transaction_rolled_back": true,
+      "audit_entries_written": 0,
+      "exception_raised": "DatabaseError"
+    }
+  },
+  {
+    "fixture_id": "FIX-GOV-001-E",
+    "stage": "lifecycle_filtering",
+    "spec_version": "SPEC-20261217-WAVE3-REV1",
+    "created_by": "Python Strategist | bot.RySD",
+    "created_date": "2026-12-17",
+    "synthetic": true,
+    "input": {
+      "total_accounts": 3,
+      "merged_accounts": 1
+    },
+    "expected_output": {
+      "candidate_pairs_with_merged_source": 0,
+      "candidate_pairs_with_merged_target": 0
+    }
+  }
+]

@@ -1,6 +1,6 @@
 """Hop 1 Candidate Pair Generation Pipeline.
 
-CRM Intelligence Layer — Wave 1 Remediation (SPEC-20261217-WAVE1-REV1)
+CRM Intelligence Layer — Wave 3 Remediation (SPEC-20261217-WAVE3-REV1)
 """
 
 from __future__ import annotations
@@ -31,10 +31,10 @@ from src.crm_intelligence.scoring import (
 )
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.5.0"
+__version__: str = "2.0.0"
 __last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261217-WAVE1-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE3-REV1"
 # ─────────────────────────────────────────────────────────────
 
 logger = logging.getLogger(__name__)
@@ -48,17 +48,7 @@ def generate_candidate_pairs(
 ) -> list[CandidatePair]:
     """Execute Hop 1 candidate discovery, blocking, scoring, and table persistence.
 
-    Args:
-        conn: Optional DuckDB connection. If None, connects to config.DUCKDB_PATH.
-        min_score: Lower bound composite score threshold (defaults to config.BLOCKING_MIN_COMPOSITE_SCORE).
-        max_score: Upper bound composite score threshold.
-        dry_run: If True, performs zero database mutations.
-
-    Returns:
-        List of CandidatePair records discovered.
-
-    Raises:
-        DatabaseError: If database read or candidate persistence fails.
+    Filters out soft-merged or inactive accounts (DEF-007).
     """
     owns_conn = False
     db_conn = conn
@@ -70,7 +60,7 @@ def generate_candidate_pairs(
         if not dry_run:
             initialize_database_schema(db_conn)
 
-        # 1. Fetch raw accounts
+        # 1. Fetch raw accounts (excluding merged accounts per DEF-007)
         rows = db_conn.execute(
             """
             SELECT 
@@ -81,11 +71,14 @@ def generate_candidate_pairs(
                 billing_address,
                 source_system
             FROM accounts
+            WHERE COALESCE(account_status, 'active') NOT IN ('merged', 'inactive')
+              AND merged_into_account_id IS NULL
+            ORDER BY account_id;
             """
         ).fetchall()
 
         if not rows:
-            logger.info("No accounts found in database for candidate generation.")
+            logger.info("No active accounts found in database for candidate generation.")
             return []
 
         # 2. Normalize accounts using exact blocking.py API
@@ -158,7 +151,6 @@ def generate_candidate_pairs(
             src_acc = acc_map[src_id]
             tgt_acc = acc_map[tgt_id]
 
-            # Compute pairwise string similarities
             name_sim, lev_sim = calculate_string_similarities(
                 src_acc.normalized_name, tgt_acc.normalized_name
             )

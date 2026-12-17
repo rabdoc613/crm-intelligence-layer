@@ -1,6 +1,6 @@
 """Candidate Pairs Persistence & Retrieval Repository Gateway.
 
-CRM Intelligence Layer — Wave 1 Remediation (SPEC-20261217-WAVE1-REV1)
+CRM Intelligence Layer — Wave 3 Remediation (SPEC-20261217-WAVE3-REV1)
 """
 
 from __future__ import annotations
@@ -8,13 +8,13 @@ from __future__ import annotations
 import duckdb
 
 from src.crm_intelligence.errors import DatabaseError, InvalidInputError
-from src.crm_intelligence.schemas import CandidatePair, CandidateScoreBreakdown
+from src.crm_intelligence.schemas import CandidatePair
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.0.0"
+__version__: str = "2.0.0"
 __last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261217-WAVE1-REV1"
+__spec_version__: str = "SPEC-20261217-WAVE3-REV1"
 # ─────────────────────────────────────────────────────────────
 
 

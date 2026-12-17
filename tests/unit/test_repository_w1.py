@@ -1,6 +1,6 @@
-"""Wave 1 Central Repository & Persistence Unit Tests.
+"""Wave 1 & Wave 3 Central Repository & Persistence Unit Tests.
 
-CRM Intelligence Layer — Wave 1 & Wave 2 Remediation Hardening
+CRM Intelligence Layer — Wave 3 Remediation Hardening (DEF-005, W2-006)
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ def test_save_candidate_pairs_dry_run_zero_mutation() -> None:
 
 
 def test_save_candidate_pairs_null_conn_raises_invalid_input() -> None:
-    """Verify line 41 branch guard: save with null connection raises InvalidInputError."""
+    """Verify line branch guard: save with null connection raises InvalidInputError."""
     pair = CandidatePair(
         pair_id="P-NULL",
         source_account_id="ACC-001",
@@ -152,7 +152,7 @@ def test_save_candidate_pairs_null_conn_raises_invalid_input() -> None:
 
 
 def test_save_candidate_pairs_empty_list_returns_zero() -> None:
-    """Verify line 44 branch guard: empty pair list returns 0 immediately."""
+    """Verify line branch guard: empty pair list returns 0 immediately."""
     conn = duckdb.connect(":memory:")
     initialize_database_schema(conn)
     assert save_candidate_pairs(conn, [], dry_run=False) == 0
@@ -160,7 +160,7 @@ def test_save_candidate_pairs_empty_list_returns_zero() -> None:
 
 
 def test_save_candidate_pairs_rollback_on_db_error() -> None:
-    """Verify lines 85–90 error trap: SQL failure rolls back and raises DatabaseError."""
+    """Verify error trap: SQL failure rolls back and raises DatabaseError (DEF-005, W2-006)."""
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
     mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
@@ -185,7 +185,7 @@ def test_save_candidate_pairs_rollback_on_db_error() -> None:
 
 
 def test_fetch_candidate_pairs_null_conn_raises_invalid_input() -> None:
-    """Verify line 113 branch guard: fetch with null connection raises InvalidInputError."""
+    """Verify branch guard: fetch with null connection raises InvalidInputError."""
     with pytest.raises(InvalidInputError, match="Connection handle cannot be None"):
         fetch_candidate_pairs(None, min_score=0.0, max_score=1.0)  # type: ignore[arg-type]
 
@@ -201,7 +201,7 @@ def test_fetch_candidate_pairs_null_conn_raises_invalid_input() -> None:
 def test_fetch_candidate_pairs_invalid_bounds_raises_invalid_input(
     min_score: float, max_score: float
 ) -> None:
-    """Verify line 116 branch guard: invalid min/max score bounds raise InvalidInputError."""
+    """Verify branch guard: invalid min/max score bounds raise InvalidInputError."""
     conn = duckdb.connect(":memory:")
     with pytest.raises(InvalidInputError, match="Invalid score bounds"):
         fetch_candidate_pairs(conn, min_score=min_score, max_score=max_score)
@@ -209,7 +209,7 @@ def test_fetch_candidate_pairs_invalid_bounds_raises_invalid_input(
 
 
 def test_fetch_candidate_pairs_db_error_wrapped() -> None:
-    """Verify lines 158–161 error trap: fetch failure wrapped in DatabaseError."""
+    """Verify error trap: fetch failure wrapped in DatabaseError (DEF-005, W2-006)."""
     mock_conn = MagicMock()
     mock_conn.execute.side_effect = RuntimeError("Table locked")
     with pytest.raises(DatabaseError, match="Failed to fetch candidate pairs from database"):

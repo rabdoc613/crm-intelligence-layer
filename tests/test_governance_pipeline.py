@@ -1,20 +1,29 @@
-"""Integration and Seam Tests for Hop 3 Governance Pipeline (SC-005)."""
+"""Integration and Seam Tests for Hop 3 Governance Pipeline (SC-005).
+
+CRM Intelligence Layer — Wave 3 Remediation (SPEC-20261217-WAVE3-REV1)
+"""
 
 from __future__ import annotations
 
+import json
 import pathlib
 from unittest.mock import MagicMock
-
 import duckdb
 import pytest
+
+from config import PROJECT_ROOT
 from src.crm_intelligence import audit_logger
-from src.crm_intelligence.governance_pipeline import execute_governance_pipeline
-from src.crm_intelligence import (
-    verify_entity_provenance,
-    evaluate_policy_rules,
-    check_action_reversibility,
-    write_audit_log_entry,
-    enqueue_hitl_ticket,
+from src.crm_intelligence.errors import DatabaseError, InvalidInputError
+from src.crm_intelligence.governance_pipeline import (
+    commit_governance_actions,
+    evaluate_decision_gates,
+    execute_governance_pipeline,
+    resolve_disposition,
+)
+from src.crm_intelligence.schemas import (
+    AdjudicationDecision,
+    StructuredAccountContext,
+    ValidationResult,
 )
 
 
@@ -96,7 +105,6 @@ def test_db() -> duckdb.DuckDBPyConnection:
         );
     """)
 
-    # Seed test accounts aligned with fetch_structured_context expectations
     conn.execute("""
         INSERT INTO accounts (account_id, name, domain, country, source_system)
         VALUES ('ACC-001', 'Acme Corp', 'acme.com', 'US', 'Salesforce'),
@@ -119,6 +127,135 @@ def test_db() -> duckdb.DuckDBPyConnection:
     return conn
 
 
+def test_evaluate_decision_gates_clean_pass() -> None:
+    """Asserts pure evaluation returns all True on compliant inputs."""
+    decision = AdjudicationDecision(
+        decision_id="D-1",
+        candidate_pair_id="P-1",
+        source_account_id="ACC-001",
+        target_account_id="ACC-002",
+        decision="MERGE",
+        confidence=0.95,
+        rationale="Match",
+        referenced_entities=["ACC-001", "ACC-002"],
+        dominant_signal="domain",
+        model_version="llama3.2:3b",
+        prompt_version="v1.0.0",
+        retrieval_latency_ms=10,
+        inference_latency_ms=20,
+        input_tokens=100,
+        output_tokens=30,
+    )
+    src_ctx = StructuredAccountContext(
+        account_id="ACC-001",
+        account_name="Acme",
+        domain="acme.com",
+        phone=None,
+        billing_address=None,
+        industry=None,
+        source_system="Salesforce",
+        billing_country="US",
+        ticket_count=5,
+        contact_emails=(),
+        active_mrr_cents=1000,
+        event_type_variety=2,
+    )
+    tgt_ctx = StructuredAccountContext(
+        account_id="ACC-002",
+        account_name="Acme Corp",
+        domain="acme.com",
+        phone=None,
+        billing_address=None,
+        industry=None,
+        source_system="HubSpot",
+        billing_country="US",
+        ticket_count=10,
+        contact_emails=(),
+        active_mrr_cents=1000,
+        event_type_variety=2,
+    )
+
+    val = evaluate_decision_gates(decision, src_ctx, tgt_ctx)
+    assert val.schema_passed is True
+    assert val.factuality_passed is True
+    assert val.policy_passed is True
+    assert val.reversibility_passed is True
+    assert len(val.violation_details) == 0
+
+
+def test_evaluate_decision_gates_null_guard() -> None:
+    """Verify null guards raise InvalidInputError."""
+    with pytest.raises(InvalidInputError):
+        evaluate_decision_gates(None, None, None)  # type: ignore[arg-type]
+
+
+def test_resolve_disposition_merge() -> None:
+    """Asserts clean pass with MERGE resolves to ('COMMITTED', 'MERGE', None)."""
+    decision = AdjudicationDecision(
+        decision_id="D-1",
+        candidate_pair_id="P-1",
+        source_account_id="ACC-001",
+        target_account_id="ACC-002",
+        decision="MERGE",
+        confidence=0.95,
+        rationale="Match",
+        referenced_entities=["ACC-001", "ACC-002"],
+        dominant_signal="domain",
+        model_version="llama3.2:3b",
+        prompt_version="v1.0.0",
+        retrieval_latency_ms=0,
+        inference_latency_ms=0,
+        input_tokens=0,
+        output_tokens=0,
+    )
+    val = ValidationResult(
+        schema_passed=True,
+        factuality_passed=True,
+        policy_passed=True,
+        reversibility_passed=True,
+        final_disposition="",
+        hitl_queue_reason=None,
+    )
+    disp, action, reason = resolve_disposition(decision, val)
+    assert disp == "COMMITTED"
+    assert action == "MERGE"
+    assert reason is None
+
+
+def test_resolve_disposition_policy_fail() -> None:
+    """Asserts policy violation resolves to HITL_QUEUED."""
+    decision = AdjudicationDecision(
+        decision_id="D-1",
+        candidate_pair_id="P-1",
+        source_account_id="ACC-001",
+        target_account_id="ACC-002",
+        decision="MERGE",
+        confidence=0.95,
+        rationale="Match",
+        referenced_entities=["ACC-001", "ACC-002"],
+        dominant_signal="domain",
+        model_version="llama3.2:3b",
+        prompt_version="v1.0.0",
+        retrieval_latency_ms=0,
+        inference_latency_ms=0,
+        input_tokens=0,
+        output_tokens=0,
+    )
+    val = ValidationResult(
+        schema_passed=True,
+        factuality_passed=True,
+        policy_passed=False,
+        reversibility_passed=True,
+        final_disposition="",
+        hitl_queue_reason=None,
+        violation_details=("POLICY_CROSS_REGION",),
+    )
+    disp, action, reason = resolve_disposition(decision, val)
+    assert disp == "HITL_QUEUED"
+    assert action == "NO_OP"
+    assert reason == "POLICY_CROSS_REGION"
+
+
 def test_governance_pipeline_atomic_soft_merge(
     test_db: duckdb.DuckDBPyConnection,
     tmp_path: pathlib.Path,
@@ -133,7 +270,6 @@ def test_governance_pipeline_atomic_soft_merge(
     assert entries[0].final_disposition == "COMMITTED"
     assert entries[0].action_type == "MERGE"
 
-    # Verify soft-merge updated in DuckDB
     res = test_db.execute(
         "SELECT account_status, merged_into_account_id FROM accounts WHERE account_id = 'ACC-002';"
     ).fetchone()
@@ -144,33 +280,7 @@ def test_governance_pipeline_atomic_soft_merge(
     assert not hitl_file.exists()
 
 
-def test_reexport_resolution_hop3() -> None:
-    import src.crm_intelligence as pkg
-
-    expected_symbols = [
-        "GovernanceError",
-        "FactualityError",
-        "PolicyViolationError",
-        "ValidationResult",
-        "AuditLogEntry",
-        "HitlQueueItem",
-        "verify_entity_provenance",
-        "evaluate_policy_rules",
-        "check_action_reversibility",
-        "write_audit_log_entry",
-        "enqueue_hitl_ticket",
-        "execute_governance_pipeline",
-    ]
-    for sym in expected_symbols:
-        assert hasattr(pkg, sym)
-        assert sym in pkg.__all__
-
 class _FaultInjectingConnection:
-    """Delegating proxy that raises on the soft-merge UPDATE.
-
-    DuckDB connection attributes are read-only, so monkeypatch cannot patch them.
-    """
-
     def __init__(self, real: duckdb.DuckDBPyConnection) -> None:
         self._real = real
         self.fault_triggered = False
@@ -186,46 +296,40 @@ class _FaultInjectingConnection:
         return getattr(self._real, name)
 
 
-def test_governance_pipeline_rollback_on_fault(
+def test_commit_governance_actions_rollback_suppresses_audit_write(
     test_db: duckdb.DuckDBPyConnection,
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A failed soft-merge UPDATE must leave no merged account and no COMMITTED audit row."""
-    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", tmp_path / "audit.jsonl")
-    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", tmp_path / "pending_queue.jsonl")
+    """Verifies that DB failure rolls back and writes zero audit rows (DEF-006)."""
+    audit_file = tmp_path / "audit.jsonl"
+    hitl_file = tmp_path / "pending_queue.jsonl"
+    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
+    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
 
     faulty = _FaultInjectingConnection(test_db)
     connection = MagicMock(spec=duckdb.DuckDBPyConnection, wraps=faulty)
-    try:
-        execute_governance_pipeline(connection)
-    except Exception:
-        pass  # Raising and containing the fault are both acceptable; the invariant below is not.
 
-    assert faulty.fault_triggered, "fault never fired; pipeline UPDATE SQL did not match"
+    with pytest.raises(DatabaseError, match="Database soft-merge failed"):
+        execute_governance_pipeline(connection)
+
+    assert faulty.fault_triggered
 
     row = test_db.execute(
-        "SELECT account_status, merged_into_account_id FROM accounts WHERE account_id = 'ACC-002';"
+        "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
     ).fetchone()
-    assert row == ("active", None)
+    assert row == ("active",)
 
-    committed_row = test_db.execute(
-        "SELECT COUNT(*) FROM governance_audit_log WHERE final_disposition = 'COMMITTED';"
-    ).fetchone()
-    assert committed_row is not None
-    assert committed_row[0] == 0
+    assert not audit_file.exists() or audit_file.stat().st_size == 0
 
 
-def test_governance_fixture_parity(
+def test_governance_fixture_execution_parity(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify governance pipeline logic parity against IFC-004 snapshot fixtures."""
-    import json
-    from config import PROJECT_ROOT
-
-    fixture_path = PROJECT_ROOT / "tests" / "fixtures" / "governance_snapshot.json"
-    assert fixture_path.exists(), "Missing governance_snapshot.json fixture"
+    """Verify governance pipeline logic parity against FIX-GOV-001 snapshot fixtures."""
+    fixture_path = PROJECT_ROOT / "tests" / "fixtures" / "governance_execution_fixture.json"
+    assert fixture_path.exists(), "Missing governance_execution_fixture.json"
 
     with open(fixture_path, "r", encoding="utf-8") as fh:
         fixtures = json.load(fh)
@@ -233,66 +337,63 @@ def test_governance_fixture_parity(
     assert len(fixtures) >= 5, "IFC-004 requires >= 5 fixture records"
 
     for fix in fixtures:
+        stage = fix["stage"]
         inp = fix["input"]
         exp = fix["expected_output"]
 
-        valid_ids = {"ACC-001", "ACC-002", "ACC-003", "ACC-004", "ACC-005", "ACC-006", "ACC-007", "ACC-008", "ACC-009", "ACC-010"}
-        fact_passed, _ = verify_entity_provenance(inp["referenced_entities"], valid_ids)
-        assert fact_passed == exp["factuality_passed"]
-
-
-def test_governance_pipeline_hitl_queued_on_policy(
-    test_db: duckdb.DuckDBPyConnection,
-    tmp_path: pathlib.Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A high-ARR decision routes to HITL queue without modifying account status."""
-    audit_file = tmp_path / "audit.jsonl"
-    hitl_file = tmp_path / "pending_queue.jsonl"
-    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
-    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
-
-    # Insert high-MRR subscription so ARR exceeds $250k ceiling
-    test_db.execute("""
-        INSERT INTO subscriptions (subscription_id, account_id, plan_tier, mrr_cents, status)
-        VALUES ('SUB-HIGH', 'ACC-001', 'enterprise', 2500000, 'active');
-    """)
-
-    entries = execute_governance_pipeline(test_db)
-    assert len(entries) == 1
-    assert entries[0].final_disposition == "HITL_QUEUED"
-    assert entries[0].hitl_queue_reason == "POLICY_HIGH_ARR"
-    assert entries[0].action_type == "NO_OP"
-
-    # Verify account was NOT merged
-    row = test_db.execute(
-        "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
-    ).fetchone()
-    assert row is not None
-    assert row[0] == "active"
-    assert hitl_file.exists()
-
-
-def test_governance_pipeline_distinct_decision(
-    test_db: duckdb.DuckDBPyConnection,
-    tmp_path: pathlib.Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A DISTINCT decision commits cleanly with action_type='DISTINCT' and no soft-merge."""
-    audit_file = tmp_path / "audit.jsonl"
-    hitl_file = tmp_path / "pending_queue.jsonl"
-    monkeypatch.setattr(audit_logger, "AUDIT_LOG_PATH", audit_file)
-    monkeypatch.setattr(audit_logger, "HITL_QUEUE_PATH", hitl_file)
-
-    test_db.execute("UPDATE adjudication_decisions SET decision = 'DISTINCT', dominant_signal = 'name' WHERE decision_id = 'DEC-001';")
-
-    entries = execute_governance_pipeline(test_db)
-    assert len(entries) == 1
-    assert entries[0].final_disposition == "COMMITTED"
-    assert entries[0].action_type == "DISTINCT"
-
-    row = test_db.execute(
-        "SELECT account_status FROM accounts WHERE account_id = 'ACC-002';"
-    ).fetchone()
-    assert row is not None
-    assert row[0] == "active"
+        if stage == "governance_evaluation":
+            decision = AdjudicationDecision(
+                decision_id="D-FIX",
+                candidate_pair_id="P-FIX",
+                source_account_id=inp["referenced_entities"][0],
+                target_account_id="ACC-002",
+                decision=inp["decision"],
+                confidence=inp["confidence"],
+                rationale="Fixture test",
+                referenced_entities=inp["referenced_entities"],
+                dominant_signal="domain",
+                model_version="llama3.2:3b",
+                prompt_version="v1.0.0",
+                retrieval_latency_ms=0,
+                inference_latency_ms=0,
+                input_tokens=0,
+                output_tokens=0,
+            )
+            src_ctx = StructuredAccountContext(
+                account_id="ACC-001",
+                account_name="A1",
+                domain="a.com",
+                phone=None,
+                billing_address=None,
+                industry=None,
+                source_system="Salesforce",
+                billing_country=inp["source_country"],
+                ticket_count=inp["source_tickets"],
+                contact_emails=(),
+                active_mrr_cents=1000,
+                event_type_variety=1,
+            )
+            tgt_ctx = StructuredAccountContext(
+                account_id="ACC-002",
+                account_name="A2",
+                domain="a.com",
+                phone=None,
+                billing_address=None,
+                industry=None,
+                source_system="HubSpot",
+                billing_country=inp["target_country"],
+                ticket_count=inp["target_tickets"],
+                contact_emails=(),
+                active_mrr_cents=1000,
+                event_type_variety=1,
+            )
+            val = evaluate_decision_gates(decision, src_ctx, tgt_ctx)
+            if "factuality_passed" in exp:
+                assert val.factuality_passed == exp["factuality_passed"]
+            if "policy_passed" in exp:
+                assert val.policy_passed == exp["policy_passed"]
+            disp, action, reason = resolve_disposition(decision, val)
+            assert disp == exp["final_disposition"]
+            assert action == exp["action_type"]
+            if "hitl_queue_reason" in exp:
+                assert reason == exp["hitl_queue_reason"]

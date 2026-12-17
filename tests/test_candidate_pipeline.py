@@ -1,9 +1,13 @@
-"""Integration and seam verification tests for Hop 1 candidate pipeline."""
+"""Integration and seam verification tests for Hop 1 candidate pipeline.
+
+CRM Intelligence Layer — Wave 3 Remediation (SPEC-20261217-WAVE3-REV1)
+"""
 
 from __future__ import annotations
 
 import duckdb
 from src.crm_intelligence.candidate_pipeline import generate_candidate_pairs
+from src.crm_intelligence.repository.schema_manager import initialize_database_schema
 
 
 def test_candidate_pipeline_execution_in_memory() -> None:
@@ -75,3 +79,27 @@ def test_reflexive_deduplication() -> None:
     assert len(pairs) == 1
     assert pairs[0].source_account_id == "ACC-1"
     assert pairs[0].target_account_id == "ACC-2"
+
+
+def test_generate_candidate_pairs_excludes_merged_accounts() -> None:
+    """Verifies that soft-merged accounts produce zero candidate pairs (DEF-007)."""
+    conn = duckdb.connect(":memory:")
+    initialize_database_schema(conn)
+
+    conn.execute(
+        """
+        INSERT INTO accounts (account_id, name, domain, source_system, account_status, merged_into_account_id) VALUES
+            ('ACC-1', 'Acme Active', 'acme.com', 'Salesforce', 'active', NULL),
+            ('ACC-2', 'Acme Active Two', 'acme.com', 'HubSpot', 'active', NULL),
+            ('ACC-3', 'Acme Merged', 'acme.com', 'Salesforce', 'merged', 'ACC-1');
+        """
+    )
+
+    pairs = generate_candidate_pairs(conn=conn, min_score=0.50)
+    assert len(pairs) == 1
+    assert pairs[0].source_account_id == "ACC-1"
+    assert pairs[0].target_account_id == "ACC-2"
+    for p in pairs:
+        assert p.source_account_id != "ACC-3"
+        assert p.target_account_id != "ACC-3"
+    conn.close()

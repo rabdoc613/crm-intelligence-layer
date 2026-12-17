@@ -1,6 +1,6 @@
 """CRM Intelligence Layer — Core Package Re-exports.
 
-Phase H0, H1, H2, H3, and H4 unified package exports.
+Phase H0, H1, H2, H3, H4, and Wave 3 unified package exports.
 """
 
 from __future__ import annotations
@@ -72,7 +72,10 @@ from src.crm_intelligence.audit_logger import (
     write_audit_log_entry,
 )
 from src.crm_intelligence.governance_pipeline import (
+    commit_governance_actions,
+    evaluate_decision_gates,
     execute_governance_pipeline,
+    resolve_disposition,
 )
 from src.crm_intelligence.orchestrator import (
     classify_confidence_band,
@@ -86,10 +89,10 @@ from src.crm_intelligence.evaluator import (
 )
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.7.0"
-__last_modified__: str = "2026-12-16"
+__version__: str = "2.0.0"
+__last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261216-H4"
+__spec_version__: str = "SPEC-20261217-WAVE3-REV1"
 # ─────────────────────────────────────────────────────────────
 
 __all__ = [
@@ -145,6 +148,9 @@ __all__ = [
     "check_action_reversibility",
     "write_audit_log_entry",
     "enqueue_hitl_ticket",
+    "evaluate_decision_gates",
+    "resolve_disposition",
+    "commit_governance_actions",
     "execute_governance_pipeline",
     # Hop 4 Orchestration & Evaluation
     "classify_confidence_band",

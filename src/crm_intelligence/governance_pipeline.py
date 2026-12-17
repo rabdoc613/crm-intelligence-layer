@@ -1,12 +1,13 @@
 """Hop 3 Governance Pipeline Coordinator & Governed Transaction Engine.
 
-CRM Intelligence Layer — Phase H3.
+CRM Intelligence Layer — Wave 3 Remediation (SPEC-20261217-WAVE3-REV1)
 """
 
 from __future__ import annotations
 
 import datetime
 import json
+import logging
 import time
 import uuid
 import duckdb
@@ -21,34 +22,33 @@ from config import (
 )
 from src.crm_intelligence.audit_logger import enqueue_hitl_ticket, write_audit_log_entry
 from src.crm_intelligence.context_assembler import fetch_structured_context
-from src.crm_intelligence.errors import DatabaseError, GovernanceError
+from src.crm_intelligence.errors import DatabaseError, InvalidInputError
 from src.crm_intelligence.factuality_probe import verify_entity_provenance
 from src.crm_intelligence.policy_gate import evaluate_policy_rules
 from src.crm_intelligence.reversibility import check_action_reversibility
 from src.crm_intelligence.schemas import (
     DECISION_JSON_SCHEMA,
+    AdjudicationDecision,
     AuditLogEntry,
     HitlQueueItem,
+    StructuredAccountContext,
     ValidationResult,
 )
 
 # ── VERSION METADATA ──────────────────────────────────────────
-__version__: str = "1.0.0"
-__last_modified__: str = "2026-12-15"
+__version__: str = "2.0.0"
+__last_modified__: str = "2026-12-17"
 __canonical__: bool = True
-__spec_version__: str = "SPEC-20261215-H3"
+__spec_version__: str = "SPEC-20261217-WAVE3-REV1"
 # ─────────────────────────────────────────────────────────────
 
+logger = logging.getLogger(__name__)
 
-_WRAPPER_CHARS: str = "[](){}'" + '"' + " "
+_WRAPPER_CHARS: str = "[](){}\'\" "
 
 
 def _parse_referenced_entities(raw: object) -> tuple[str, ...]:
-    """Normalize a stored referenced_entities value into a tuple of ID strings.
-
-    Accepts list/tuple, JSON array text, or Python-repr-style text.
-    Fails closed: None, empty, or unparseable input returns () so Gate 3b rejects it.
-    """
+    """Normalize a stored referenced_entities value into a tuple of ID strings."""
     if raw is None:
         return ()
     if isinstance(raw, (list, tuple)):
@@ -79,7 +79,6 @@ def _ensure_governance_schema(conn: duckdb.DuckDBPyConnection) -> None:
                 ddl = fh.read()
             conn.execute(ddl)
         else:
-            # Fallback embedded DDL
             conn.execute("""
                 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS account_status VARCHAR DEFAULT 'active';
                 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS merged_into_account_id VARCHAR;
@@ -106,22 +105,213 @@ def _ensure_governance_schema(conn: duckdb.DuckDBPyConnection) -> None:
         raise DatabaseError(f"Failed initializing governance database schema: {exc}") from exc
 
 
+def evaluate_decision_gates(
+    decision: AdjudicationDecision,
+    source_ctx: StructuredAccountContext,
+    target_ctx: StructuredAccountContext,
+    max_tickets_for_reversibility: int = REVERSIBILITY_MAX_TICKETS,
+) -> ValidationResult:
+    """Evaluate an adjudication decision against all deterministic validation gates (Gates 3a–3d)."""
+    if decision is None or source_ctx is None or target_ctx is None:
+        raise InvalidInputError("Decision and context parameters cannot be None")
+
+    # Gate 3a: Schema check
+    schema_passed = True
+    decision_payload = {
+        "decision": decision.decision,
+        "confidence": float(decision.confidence),
+        "rationale": decision.rationale,
+        "referenced_entities": list(decision.referenced_entities),
+        "dominant_signal": decision.dominant_signal,
+    }
+    try:
+        jsonschema.validate(instance=decision_payload, schema=DECISION_JSON_SCHEMA)
+    except jsonschema.ValidationError:
+        schema_passed = False
+
+    # Gate 3b: Factuality Probe
+    valid_ids = {source_ctx.account_id, target_ctx.account_id}
+    fact_passed, fact_reason = verify_entity_provenance(decision.referenced_entities, valid_ids)
+
+    # Gate 3c: Policy Gate
+    pol_passed, pol_reason = evaluate_policy_rules(
+        source_ctx=source_ctx,
+        target_ctx=target_ctx,
+        decision=decision.decision,
+        confidence=float(decision.confidence),
+        high_arr_threshold=POLICY_HIGH_ARR_THRESHOLD_USD,
+        confidence_floor=POLICY_CONFIDENCE_FLOOR,
+    )
+
+    # Gate 3d: Reversibility Check
+    rev_passed, rev_reason = check_action_reversibility(
+        source_ticket_count=source_ctx.ticket_count,
+        target_ticket_count=target_ctx.ticket_count,
+        decision=decision.decision,
+        max_tickets=max_tickets_for_reversibility,
+    )
+
+    violations = tuple(r for r in (fact_reason, pol_reason, rev_reason) if r is not None)
+
+    return ValidationResult(
+        schema_passed=schema_passed,
+        factuality_passed=fact_passed,
+        policy_passed=pol_passed,
+        reversibility_passed=rev_passed,
+        final_disposition="",
+        hitl_queue_reason=None,
+        violation_details=violations,
+    )
+
+
+def resolve_disposition(
+    decision: AdjudicationDecision,
+    validation: ValidationResult,
+) -> tuple[str, str, str | None]:
+    """Map gate evaluation results and LLM decision into final disposition, action type, and queue reason."""
+    if not validation.schema_passed:
+        return ("REJECTED_VALIDATION", "NO_OP", "SCHEMA_VIOLATION")
+
+    if not validation.factuality_passed:
+        return ("HITL_QUEUED", "NO_OP", "FACTUALITY_FAIL")
+
+    if not validation.policy_passed:
+        primary_reason = validation.violation_details[0] if validation.violation_details else "POLICY_VIOLATION"
+        return ("HITL_QUEUED", "NO_OP", primary_reason)
+
+    if not validation.reversibility_passed:
+        primary_reason = validation.violation_details[0] if validation.violation_details else "ACTION_IRREVERSIBLE"
+        return ("HITL_QUEUED", "NO_OP", primary_reason)
+
+    if decision.decision == "MERGE":
+        return ("COMMITTED", "MERGE", None)
+    if decision.decision == "DISTINCT":
+        return ("COMMITTED", "DISTINCT", None)
+    if decision.decision == "NEEDS_HUMAN":
+        return ("HITL_QUEUED", "NO_OP", "LLM_NEEDS_HUMAN")
+
+    return ("REJECTED", "NO_OP", "UNKNOWN_DECISION")
+
+
+def commit_governance_actions(
+    duckdb_conn: duckdb.DuckDBPyConnection,
+    decision: AdjudicationDecision,
+    disposition: str,
+    action_type: str,
+    hitl_reason: str | None,
+    validation: ValidationResult,
+    dry_run: bool = False,
+) -> AuditLogEntry:
+    """Execute transactional soft-merges in DuckDB and write append-only audit and HITL logs strictly post-commit."""
+    if duckdb_conn is None:
+        raise InvalidInputError("duckdb_conn cannot be None")
+
+    audit_id = f"aud_{decision.candidate_pair_id}_{int(time.time() * 1000)}"
+    timestamp_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+    entry = AuditLogEntry(
+        audit_log_id=audit_id,
+        timestamp=timestamp_iso,
+        candidate_pair_id=decision.candidate_pair_id,
+        source_account_id=decision.source_account_id,
+        target_account_id=decision.target_account_id,
+        final_disposition=disposition,
+        action_type=action_type,
+        decision=decision.decision,
+        confidence=float(decision.confidence),
+        dominant_signal=decision.dominant_signal,
+        hitl_queue_reason=hitl_reason,
+        schema_passed=validation.schema_passed,
+        factuality_passed=validation.factuality_passed,
+        policy_passed=validation.policy_passed,
+        reversibility_passed=validation.reversibility_passed,
+        model_version=decision.model_version,
+        prompt_version=decision.prompt_version,
+        execution_latency_ms=0,
+    )
+
+    if disposition == "HITL_QUEUED" and not dry_run:
+        hitl_item = HitlQueueItem(
+            queue_id=f"HITL-{uuid.uuid4().hex[:12].upper()}",
+            candidate_pair_id=decision.candidate_pair_id,
+            queued_at=timestamp_iso,
+            queue_reason=hitl_reason or "UNKNOWN",
+            source_account_id=decision.source_account_id,
+            target_account_id=decision.target_account_id,
+            recommended_decision=decision.decision,
+            confidence=float(decision.confidence),
+            rationale=decision.rationale,
+        )
+        enqueue_hitl_ticket(hitl_item)
+
+    if not dry_run:
+        try:
+            duckdb_conn.execute("BEGIN TRANSACTION")
+            duckdb_conn.execute(
+                """
+                INSERT INTO governance_audit_log (
+                    audit_log_id,
+                    timestamp,
+                    candidate_pair_id,
+                    source_account_id,
+                    target_account_id,
+                    final_disposition,
+                    action_type,
+                    hitl_queue_reason,
+                    schema_passed,
+                    factuality_passed,
+                    policy_passed,
+                    reversibility_passed,
+                    execution_latency_ms
+                ) VALUES (?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                """,
+                [
+                    audit_id,
+                    decision.candidate_pair_id,
+                    decision.source_account_id,
+                    decision.target_account_id,
+                    disposition,
+                    action_type,
+                    hitl_reason,
+                    validation.schema_passed,
+                    validation.factuality_passed,
+                    validation.policy_passed,
+                    validation.reversibility_passed,
+                    0,
+                ],
+            )
+            if disposition == "COMMITTED" and action_type == "MERGE":
+                duckdb_conn.execute(
+                    """
+                    UPDATE accounts
+                    SET account_status = 'merged',
+                        merged_into_account_id = ?,
+                        merged_at = CURRENT_TIMESTAMP,
+                        merged_audit_log_id = ?
+                    WHERE account_id = ?;
+                    """,
+                    [decision.source_account_id, audit_id, decision.target_account_id],
+                )
+            duckdb_conn.execute("COMMIT")
+        except Exception as exc:
+            try:
+                duckdb_conn.execute("ROLLBACK")
+            except Exception:
+                pass
+            logger.error("Governance transaction failed for pair %s: %s", decision.candidate_pair_id, exc)
+            raise DatabaseError(f"Database soft-merge failed: {exc}") from exc
+
+        # Step 3: Append audit log strictly post-commit
+        write_audit_log_entry(entry)
+
+    return entry
+
+
 def execute_governance_pipeline(
     duckdb_conn: duckdb.DuckDBPyConnection | None = None,
     dry_run: bool = False,
 ) -> list[AuditLogEntry]:
-    """Orchestrate four-gate validation, write audit records, enqueue HITL tickets, and execute atomic DuckDB commits.
-
-    Args:
-        duckdb_conn: Optional open DuckDB connection. If None, connects to config.DUCKDB_PATH.
-
-    Returns:
-        List of AuditLogEntry records generated during the governance run.
-
-    Raises:
-        DatabaseError: On unrecoverable SQL query or transaction failure.
-        GovernanceError: On validation or filesystem failure.
-    """
+    """Coordinate Hop 3 execution over all pending decisions using decomposed evaluation, resolution, and commit steps."""
     should_close = False
     conn = duckdb_conn
     if conn is None:
@@ -133,7 +323,6 @@ def execute_governance_pipeline(
     try:
         _ensure_governance_schema(conn)
 
-        # Query pending unadjudicated or un-audited decisions
         pending_query = """
             SELECT 
                 d.decision_id,
@@ -161,13 +350,12 @@ def execute_governance_pipeline(
         audit_entries: list[AuditLogEntry] = []
 
         for row in records:
-            start_ns = time.perf_counter_ns()
             (
                 decision_id,
                 pair_id,
                 src_id,
                 tgt_id,
-                decision,
+                decision_str,
                 confidence,
                 rationale,
                 ref_entities_raw,
@@ -178,173 +366,40 @@ def execute_governance_pipeline(
 
             ref_entities = _parse_referenced_entities(ref_entities_raw)
 
-            # Fetch account relational facts
+            decision_obj = AdjudicationDecision(
+                decision_id=str(decision_id),
+                candidate_pair_id=str(pair_id),
+                source_account_id=str(src_id),
+                target_account_id=str(tgt_id),
+                decision=str(decision_str),
+                confidence=float(confidence),
+                rationale=str(rationale),
+                referenced_entities=list(ref_entities),
+                dominant_signal=str(dominant_signal),
+                model_version=str(model_version),
+                prompt_version=str(prompt_version),
+                retrieval_latency_ms=0,
+                inference_latency_ms=0,
+                input_tokens=0,
+                output_tokens=0,
+            )
+
             src_ctx = fetch_structured_context(conn, src_id)
             tgt_ctx = fetch_structured_context(conn, tgt_id)
 
-            # Gate 3a: Schema Verification
-            schema_passed = True
-            decision_payload = {
-                "decision": decision,
-                "confidence": float(confidence),
-                "rationale": rationale,
-                "referenced_entities": list(ref_entities),
-                "dominant_signal": dominant_signal,
-            }
-            try:
-                jsonschema.validate(instance=decision_payload, schema=DECISION_JSON_SCHEMA)
-            except jsonschema.ValidationError:
-                schema_passed = False
+            validation = evaluate_decision_gates(decision_obj, src_ctx, tgt_ctx)
+            disposition, action_type, hitl_reason = resolve_disposition(decision_obj, validation)
 
-            # Gate 3b: Factuality Probe
-            valid_ids = {src_id, tgt_id}
-            factuality_passed, fact_reason = verify_entity_provenance(ref_entities, valid_ids)
-
-            # Gate 3c: Policy Gate
-            policy_passed, policy_reason = evaluate_policy_rules(
-                source_ctx=src_ctx,
-                target_ctx=tgt_ctx,
-                decision=decision,
-                confidence=float(confidence),
-                high_arr_threshold=POLICY_HIGH_ARR_THRESHOLD_USD,
-                confidence_floor=POLICY_CONFIDENCE_FLOOR,
-            )
-
-            # Gate 3d: Reversibility Check
-            reversibility_passed, rev_reason = check_action_reversibility(
-                source_ticket_count=src_ctx.ticket_count,
-                target_ticket_count=tgt_ctx.ticket_count,
-                decision=decision,
-                max_tickets=REVERSIBILITY_MAX_TICKETS,
-            )
-
-            # Evaluate Disposition & HITL Reason
-            final_disposition = "COMMITTED"
-            hitl_queue_reason: str | None = None
-            action_type = "NO_OP"
-
-            if not schema_passed:
-                final_disposition = "REJECTED_VALIDATION"
-                hitl_queue_reason = "SCHEMA_VIOLATION"
-            elif not factuality_passed:
-                final_disposition = "REJECTED_VALIDATION"
-                hitl_queue_reason = "FACTUALITY_FAIL"
-            elif not policy_passed:
-                final_disposition = "HITL_QUEUED"
-                hitl_queue_reason = policy_reason
-            elif not reversibility_passed:
-                final_disposition = "HITL_QUEUED"
-                hitl_queue_reason = rev_reason
-            else:
-                if decision == "MERGE":
-                    action_type = "MERGE"
-                elif decision == "DISTINCT":
-                    action_type = "DISTINCT"
-
-            elapsed_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-            audit_id = f"AUD-{uuid.uuid4().hex[:12].upper()}"
-            timestamp_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
-
-            audit_entry = AuditLogEntry(
-                audit_log_id=audit_id,
-                timestamp=timestamp_iso,
-                candidate_pair_id=pair_id,
-                source_account_id=src_id,
-                target_account_id=tgt_id,
-                final_disposition=final_disposition,
+            entry = commit_governance_actions(
+                duckdb_conn=conn,
+                decision=decision_obj,
+                disposition=disposition,
                 action_type=action_type,
-                decision=decision,
-                confidence=float(confidence),
-                dominant_signal=dominant_signal,
-                hitl_queue_reason=hitl_queue_reason,
-                schema_passed=schema_passed,
-                factuality_passed=factuality_passed,
-                policy_passed=policy_passed,
-                reversibility_passed=reversibility_passed,
-                model_version=model_version,
-                prompt_version=prompt_version,
-                execution_latency_ms=elapsed_ms,
+                hitl_reason=hitl_reason,
+                validation=validation,
+                dry_run=dry_run,
             )
-
-            # Stage 3: Write audit entry and enqueue HITL if applicable (bypassed on dry_run)
-            if not dry_run:
-                write_audit_log_entry(audit_entry)
-
-                if final_disposition in ("HITL_QUEUED", "REJECTED_VALIDATION"):
-                    hitl_item = HitlQueueItem(
-                        queue_id=f"HITL-{uuid.uuid4().hex[:12].upper()}",
-                        candidate_pair_id=pair_id,
-                        queued_at=timestamp_iso,
-                        queue_reason=hitl_queue_reason or "UNKNOWN",
-                        source_account_id=src_id,
-                        target_account_id=tgt_id,
-                        recommended_decision=decision,
-                        confidence=float(confidence),
-                        rationale=rationale,
-                    )
-                    enqueue_hitl_ticket(hitl_item)
-
-            # Stage 4: Atomic Governed Database Commit (bypassed on dry_run)
-            if dry_run:
-                audit_entries.append(audit_entry)
-                continue
-            try:
-                conn.execute("BEGIN TRANSACTION;")
-                # Insert governance audit row
-                conn.execute(
-                    """
-                    INSERT INTO governance_audit_log (
-                        audit_log_id,
-                        timestamp,
-                        candidate_pair_id,
-                        source_account_id,
-                        target_account_id,
-                        final_disposition,
-                        action_type,
-                        hitl_queue_reason,
-                        schema_passed,
-                        factuality_passed,
-                        policy_passed,
-                        reversibility_passed,
-                        execution_latency_ms
-                    ) VALUES (?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-                    """,
-                    [
-                        audit_id,
-                        pair_id,
-                        src_id,
-                        tgt_id,
-                        final_disposition,
-                        action_type,
-                        hitl_queue_reason,
-                        schema_passed,
-                        factuality_passed,
-                        policy_passed,
-                        reversibility_passed,
-                        elapsed_ms,
-                    ],
-                )
-
-                # Soft-merge account update if committed MERGE
-                if final_disposition == "COMMITTED" and action_type == "MERGE":
-                    conn.execute(
-                        """
-                        UPDATE accounts
-                        SET account_status = 'merged',
-                            merged_into_account_id = ?,
-                            merged_at = CURRENT_TIMESTAMP,
-                            merged_audit_log_id = ?
-                        WHERE account_id = ?;
-                        """,
-                        [src_id, audit_id, tgt_id],
-                    )
-
-                conn.execute("COMMIT;")
-            except Exception as exc:
-                conn.execute("ROLLBACK;")
-                raise DatabaseError(f"Governance transaction rollback on pair {pair_id}: {exc}") from exc
-
-            audit_entries.append(audit_entry)
+            audit_entries.append(entry)
 
         return audit_entries
     finally:
