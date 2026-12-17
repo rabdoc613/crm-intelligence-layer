@@ -30,7 +30,7 @@ def test_db() -> duckdb.DuckDBPyConnection:
             billing_address VARCHAR,
             industry VARCHAR,
             source_system VARCHAR DEFAULT 'crm_test',
-            billing_country VARCHAR DEFAULT 'US',
+            country VARCHAR DEFAULT 'US',
             account_status VARCHAR DEFAULT 'active',
             merged_into_account_id VARCHAR,
             merged_at TIMESTAMP,
@@ -98,7 +98,7 @@ def test_db() -> duckdb.DuckDBPyConnection:
 
     # Seed test accounts aligned with fetch_structured_context expectations
     conn.execute("""
-        INSERT INTO accounts (account_id, name, domain, billing_country, source_system)
+        INSERT INTO accounts (account_id, name, domain, country, source_system)
         VALUES ('ACC-001', 'Acme Corp', 'acme.com', 'US', 'Salesforce'),
                ('ACC-002', 'Acme Inc', 'acme.com', 'US', 'HubSpot');
 

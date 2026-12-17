@@ -112,3 +112,31 @@ def test_assemble_hybrid_context_with_chunks(mock_duckdb: duckdb.DuckDBPyConnect
     assert payload.target_account.billing_country == "CA"
     assert len(payload.retrieved_chunks) == 1
     assert payload.retrieved_chunks[0].chunk_id == "chk-1"
+
+
+def test_fetch_structured_context_real_schema_cross_region_seam() -> None:
+    """Verify context_assembler against the topological DDL runner feeding policy_gate."""
+    from src.crm_intelligence.policy_gate import evaluate_policy_rules
+    from src.crm_intelligence.repository.schema_manager import initialize_database_schema
+
+    conn = duckdb.connect(":memory:")
+    initialize_database_schema(conn)
+
+    conn.execute(
+        """
+        INSERT INTO accounts (account_id, name, domain, country, source_system)
+        VALUES ('ACC-US', 'Acme US', 'acme.com', 'US', 'Salesforce'),
+               ('ACC-CA', 'Acme Canada', 'acme.com', 'CA', 'HubSpot')
+        """
+    )
+
+    src_ctx = fetch_structured_context(conn, "ACC-US")
+    tgt_ctx = fetch_structured_context(conn, "ACC-CA")
+
+    assert src_ctx.billing_country == "US"
+    assert tgt_ctx.billing_country == "CA"
+
+    passed, reason = evaluate_policy_rules(src_ctx, tgt_ctx, "MERGE", 0.95)
+    assert passed is False
+    assert reason == "POLICY_CROSS_REGION"
+    conn.close()

@@ -18,7 +18,7 @@ def populated_pipeline_db() -> duckdb.DuckDBPyConnection:
         """
         CREATE TABLE accounts (
             account_id VARCHAR PRIMARY KEY, name VARCHAR, domain VARCHAR, phone VARCHAR,
-            billing_address VARCHAR, industry VARCHAR, source_system VARCHAR, metadata VARCHAR
+            billing_address VARCHAR, industry VARCHAR, country VARCHAR, source_system VARCHAR, metadata VARCHAR
         );
         CREATE TABLE tickets (
             ticket_id VARCHAR PRIMARY KEY, account_id VARCHAR, description VARCHAR, contact_email VARCHAR
@@ -32,8 +32,8 @@ def populated_pipeline_db() -> duckdb.DuckDBPyConnection:
         );
         """
     )
-    conn.execute("INSERT INTO accounts VALUES ('A1', 'Alpha Corp', 'alpha.com', NULL, NULL, 'Tech', 'crm', NULL)")
-    conn.execute("INSERT INTO accounts VALUES ('A2', 'Alpha Inc', 'alpha.com', NULL, NULL, 'Tech', 'crm', NULL)")
+    conn.execute("INSERT INTO accounts VALUES ('A1', 'Alpha Corp', 'alpha.com', NULL, NULL, 'Tech', 'US', 'crm', NULL)")
+    conn.execute("INSERT INTO accounts VALUES ('A2', 'Alpha Inc', 'alpha.com', NULL, NULL, 'Tech', 'US', 'crm', NULL)")
     conn.execute("INSERT INTO candidate_pairs VALUES ('P1', 'A1', 'A2', 'domain', 0.75, CURRENT_TIMESTAMP)")
     conn.execute("INSERT INTO candidate_pairs VALUES ('P2', 'A1', 'A2', 'domain', 0.20, CURRENT_TIMESTAMP)")  # Out of bounds
     return conn
